@@ -218,7 +218,8 @@ private fun PriceCard(offer: PackageOffer, modifier: Modifier = Modifier) {
             }
             Text(
                 text = details.title,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                // headlineMedium has the title font (Fredoka) of the theme; smaller here, as in the Figma.
+                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(top = 6.dp)
             )
             Text(
