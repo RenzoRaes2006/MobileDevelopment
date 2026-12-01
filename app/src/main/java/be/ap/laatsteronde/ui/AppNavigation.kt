@@ -6,17 +6,22 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import be.ap.laatsteronde.ui.auth.LoginScreen
 import be.ap.laatsteronde.ui.auth.RegisterScreen
 import be.ap.laatsteronde.ui.customer.CustomerHomeScreen
+import be.ap.laatsteronde.ui.customer.CustomerPackagesViewModel
+import be.ap.laatsteronde.ui.customer.PackageDetailScreen
 import be.ap.laatsteronde.ui.merchant.MerchantHomeScreen
 import be.ap.laatsteronde.ui.merchant.NewPackageScreen
 
@@ -28,6 +33,10 @@ object Routes {
     const val CUSTOMER_HOME = "customer_home"
     const val MERCHANT_HOME = "merchant_home"
     const val NEW_PACKAGE = "new_package"
+    const val PACKAGE_DETAIL = "package_detail/{packageId}"
+
+    /** The route of the detail of one package, with its id filled in. */
+    fun packageDetail(packageId: String) = "package_detail/$packageId"
 }
 
 /**
@@ -76,7 +85,28 @@ fun AppNavigation(
             )
         }
         composable(Routes.CUSTOMER_HOME) {
-            CustomerHomeScreen(onLogout = { logout(navController, sessionViewModel) })
+            CustomerHomeScreen(
+                onLogout = { logout(navController, sessionViewModel) },
+                onOpenPackage = { packageId -> navController.navigate(Routes.packageDetail(packageId)) }
+            )
+        }
+        composable(
+            route = Routes.PACKAGE_DETAIL,
+            arguments = listOf(navArgument("packageId") { type = NavType.StringType })
+        ) { entry ->
+            val packageId = entry.arguments?.getString("packageId").orEmpty()
+            // The detail uses the same ViewModel as the customer home (the realtime list of packages), so it
+            // asks for the ViewModel of that screen instead of making a new one.
+            val homeEntry = remember(entry) { navController.getBackStackEntry(Routes.CUSTOMER_HOME) }
+            val packagesViewModel: CustomerPackagesViewModel = viewModel(
+                viewModelStoreOwner = homeEntry,
+                factory = CustomerPackagesViewModel.factory()
+            )
+            PackageDetailScreen(
+                packageId = packageId,
+                viewModel = packagesViewModel,
+                onBack = { navController.popBackStack() }
+            )
         }
         composable(Routes.MERCHANT_HOME) {
             MerchantHomeScreen(

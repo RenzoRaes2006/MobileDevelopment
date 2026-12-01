@@ -2,6 +2,7 @@ package be.ap.laatsteronde.ui.customer
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,17 +42,20 @@ import be.ap.laatsteronde.ui.theme.OSMTheme
 /**
  * One package in the list "Dichtbij jou" (Figma "Pakketkaart"): the shop with the distance, the
  * title, the pick-up window, how many are left and the price with the discount. It is only to look
- * at: there is no heart and no tap yet (reserving comes later).
+ * at: a tap opens the detail of the package (K7). The heart comes with the favorites (K12).
  */
 @Composable
-fun PackageOfferCard(offer: PackageOffer, modifier: Modifier = Modifier) {
+fun PackageOfferCard(offer: PackageOffer, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(18.dp)
     val details = offer.pack.details
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surface, shape)
             .border(1.dp, CardBorder, shape)
+            // TalkBack reads the whole card and then "Bekijk" as the action.
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.package_detail_open), onClick = onClick)
     ) {
         Row(modifier = Modifier.padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
             PackagePhoto(
@@ -153,6 +159,6 @@ private fun PackageOfferCardPreview() {
         true
     )
     OSMTheme(darkTheme = false) {
-        PackageOfferCard(PackageOffer(pack, shop, 420.0), modifier = Modifier.padding(16.dp))
+        PackageOfferCard(PackageOffer(pack, shop, 420.0), onClick = {}, modifier = Modifier.padding(16.dp))
     }
 }

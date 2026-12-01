@@ -56,6 +56,7 @@ private enum class CustomerTab(@StringRes val label: Int, @DrawableRes val icon:
 @Composable
 fun CustomerHomeScreen(
     onLogout: () -> Unit,
+    onOpenPackage: (String) -> Unit,
     locationViewModel: LocationViewModel = viewModel(
         factory = LocationViewModel.factory(LocalContext.current)
     ),
@@ -103,6 +104,7 @@ fun CustomerHomeScreen(
                         municipality = municipality,
                         packages = packagesState,
                         onRetry = packagesViewModel::startListening,
+                        onOpenPackage = onOpenPackage,
                         // The municipality was tapped: go to the map, where a tap chooses another place.
                         onChangeLocation = {
                             locationViewModel.onChangeLocation()
@@ -114,6 +116,7 @@ fun CustomerHomeScreen(
                         location = locationState,
                         municipality = municipality,
                         shops = packagesState.shops,
+                        onOpenPackage = onOpenPackage,
                         onLocationChosen = locationViewModel::onLocationChosen,
                         onLocateClick = {
                             when (locationState.status) {
@@ -208,6 +211,6 @@ private fun PlaceholderScreen(@StringRes title: Int, @StringRes text: Int, onLog
 @Composable
 private fun CustomerHomeScreenPreview() {
     OSMTheme(darkTheme = false) {
-        CustomerHomeScreen(onLogout = {})
+        CustomerHomeScreen(onLogout = {}, onOpenPackage = {})
     }
 }

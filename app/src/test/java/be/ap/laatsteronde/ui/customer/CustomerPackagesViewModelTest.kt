@@ -321,4 +321,16 @@ class CustomerPackagesViewModelTest {
         assertEquals(listOf("2"), viewModel.uiState.value.offers.map { it.pack.id })
         assertEquals(1, packages.askedDates.size) // the clock does not read Firestore again
     }
+
+    @Test
+    fun theDetailFindsItsPackage_andLosesItWhenItIsSoldOut() {
+        val viewModel = viewModel()
+        viewModel.startListening()
+        assertEquals("Dichtbij", viewModel.uiState.value.offerWithId("2")?.shop?.details?.name)
+
+        packages.packages = listOf(pack("1", "far"), pack("2", "near", quantity = 0)) // the last one was reserved
+
+        assertNull(viewModel.uiState.value.offerWithId("2"))
+        assertNull(viewModel.uiState.value.offerWithId("does-not-exist"))
+    }
 }

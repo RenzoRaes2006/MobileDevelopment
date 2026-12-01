@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,8 +58,8 @@ import be.ap.laatsteronde.ui.theme.isDarkTheme
 /**
  * The map tab (Figma "5 - Kaart"): the map with the position of the customer, with above it a bar with
  * the municipality and the round "Naar mijn locatie" button. Every shop with packages is a label
- * with the name of the shop on the map (K4); a tap on it shows a card with the shop at the bottom. The customer can
- * only look at it: the button "Bekijk" of the Figma comes with reserving.
+ * with the name of the shop on the map (K4); a tap on it shows a card with the shop at the bottom, with a button
+ * "Bekijk" per package that opens its detail (K7).
  *
  * Without a position (no permission, or not found) a tap on the map chooses a place.
  */
@@ -67,6 +68,7 @@ fun CustomerMapScreen(
     location: LocationUiState,
     municipality: MunicipalityState,
     shops: List<ShopOffers>,
+    onOpenPackage: (String) -> Unit,
     onLocationChosen: (Coordinates) -> Unit,
     onLocateClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -163,6 +165,7 @@ fun CustomerMapScreen(
             selectedShop?.let { shop ->
                 ShopCard(
                     item = shop,
+                    onOpenPackage = onOpenPackage,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(12.dp)
@@ -177,12 +180,12 @@ fun CustomerMapScreen(
 
 /**
  * The card of a shop on the map (Figma "Winkelkaart"): the shop with the distance and the number of offers,
- * and under it every offer of that shop as a row: the title, the pick-up window, how many are left and
- * the price. A shop with several packages thus shows all of them to choose from. Looking only for now:
- * choosing an offer (the button "Bekijk" of the Figma) comes with reserving. Many offers scroll inside the card.
+ * and under it every offer of that shop as a row: the title, the pick-up window, how many are left,
+ * the price and the button "Bekijk" (K4). A shop with several packages thus shows all of them to choose from.
+ * Many offers scroll inside the card.
  */
 @Composable
-private fun ShopCard(item: ShopOffers, modifier: Modifier = Modifier) {
+private fun ShopCard(item: ShopOffers, onOpenPackage: (String) -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
@@ -233,19 +236,21 @@ private fun ShopCard(item: ShopOffers, modifier: Modifier = Modifier) {
         ) {
             item.offers.forEach { offer ->
                 DashedDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                OfferRow(offer)
+                OfferRow(offer, onOpen = { onOpenPackage(offer.pack.id) })
             }
         }
     }
 }
 
-/** One offer in the card of a shop: title and pick-up window with how many are left on the left, the price on the right. */
+/**
+ * One offer in the card of a shop: on the left the title, the pick-up window with how many are left, and the
+ * price under it (so a long price never pushes "nog 2" to a new line); on the right the button "Bekijk".
+ */
 @Composable
-private fun OfferRow(offer: PackageOffer) {
+private fun OfferRow(offer: PackageOffer, onOpen: () -> Unit) {
     val details = offer.pack.details
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -263,8 +268,21 @@ private fun OfferRow(offer: PackageOffer) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp)
             )
+            PriceWithDiscount(
+                details.priceCents,
+                details.originalPriceCents,
+                compact = true,
+                modifier = Modifier.padding(top = 4.dp)
+            )
         }
-        PriceWithDiscount(details.priceCents, details.originalPriceCents, compact = true)
+        val openDescription = stringResource(R.string.package_detail_open_description, details.title)
+        // A Button is at least 48 dp high; TalkBack says which package it opens.
+        Button(
+            onClick = onOpen,
+            modifier = Modifier.semantics { contentDescription = openDescription }
+        ) {
+            Text(stringResource(R.string.package_detail_open))
+        }
     }
 }
 

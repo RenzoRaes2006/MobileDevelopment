@@ -37,7 +37,10 @@ data class CustomerPackagesUiState(
     val offers: List<PackageOffer> = emptyList(),
     val shops: List<ShopOffers> = emptyList(),
     @StringRes val errorMessage: Int? = null
-)
+) {
+    /** The offer with this package id for the detail screen (K7), or null when it is no longer available. */
+    fun offerWithId(packageId: String): PackageOffer? = offers.firstOrNull { it.pack.id == packageId }
+}
 
 /**
  * Reads the visible packages of today and all shops, and sorts them by the distance from the

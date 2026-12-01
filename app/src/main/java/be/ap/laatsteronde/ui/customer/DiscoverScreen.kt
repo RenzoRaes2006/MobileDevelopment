@@ -40,8 +40,7 @@ import be.ap.laatsteronde.ui.theme.Kraft
 /**
  * The Discover tab (Figma "4 - Ontdekken"): the header with the municipality (a tap lets the customer
  * change the place) and the profile button, and under it the list "Dichtbij jou" with all packages
- * of today, nearest first. The customer can only look at them for now. The filters and the carousel
- * "Laatste ronde" of the Figma come later.
+ * of today, nearest first. A tap on a package opens its detail.
  */
 @Composable
 fun DiscoverScreen(
@@ -49,6 +48,7 @@ fun DiscoverScreen(
     packages: CustomerPackagesUiState,
     onChangeLocation: () -> Unit,
     onRetry: () -> Unit,
+    onOpenPackage: (String) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -108,7 +108,9 @@ fun DiscoverScreen(
                 )
                 else -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        packages.offers.forEach { offer -> PackageOfferCard(offer) }
+                        packages.offers.forEach { offer ->
+                            PackageOfferCard(offer, onClick = { onOpenPackage(offer.pack.id) })
+                        }
                     }
                     // A message about a refresh that failed; the old list stays visible.
                     packages.errorMessage?.let { FieldError(it, modifier = Modifier.padding(top = 8.dp)) }

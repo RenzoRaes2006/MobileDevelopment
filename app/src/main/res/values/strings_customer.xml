@@ -42,6 +42,17 @@
     </plurals>
     <string name="customer_map_offer_info">ophalen %1$s – %2$s · nog %3$d</string>
     <string name="customer_map_pin_description">%1$s, vanaf %2$s</string>
+    <!-- Package detail (Figma "6 - Pakketdetail", K7). Reserving and the heart come later (K8, K12). -->
+    <string name="package_detail_back">Terug</string>
+    <string name="package_detail_shop_line">%1$s · %2$s</string>
+    <string name="package_detail_contents">Wat zit erin?</string>
+    <string name="package_detail_no_description">De winkel schreef er geen beschrijving bij.</string>
+    <string name="package_detail_where">Waar?</string>
+    <string name="package_detail_address">%1$s, %2$s %3$s · %4$s</string>
+    <string name="package_detail_gone">Dit pakket is niet meer beschikbaar: het is uitverkocht, offline gehaald of het ophaalvenster is voorbij.</string>
+    <string name="package_detail_back_to_list">Terug naar de pakketten</string>
+    <string name="package_detail_open">Bekijk</string>
+    <string name="package_detail_open_description">Bekijk %1$s</string>
     <string name="customer_orders_placeholder">Hier komen straks je bestellingen.</string>
     <string name="customer_favorites_placeholder">Hier komen straks je favoriete winkels.</string>
 </resources>
