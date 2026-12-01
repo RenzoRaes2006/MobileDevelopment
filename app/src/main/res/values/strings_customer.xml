@@ -42,6 +42,15 @@
     </plurals>
     <string name="customer_map_offer_info">ophalen %1$s – %2$s · nog %3$d</string>
     <string name="customer_map_pin_description">%1$s, vanaf %2$s</string>
+    <!-- Filters and "Laatste ronde" on Ontdekken (Figma "4 - Ontdekken", K6). -->
+    <string name="filter_all">Alle</string>
+    <string name="filter_max_km">≤ %1$d km</string>
+    <string name="filter_no_results">Geen pakketten met deze filters.</string>
+    <string name="filter_show_all">Toon alle pakketten</string>
+    <string name="last_round_title">Laatste ronde</string>
+    <string name="last_round_sorted">sluit het snelst</string>
+    <string name="last_round_closes_minutes">sluit over %1$d min</string>
+    <string name="last_round_closes_hours">sluit over %1$d u %2$02d min</string>
     <!-- Package detail (Figma "6 - Pakketdetail", K7). Reserving and the heart come later (K8, K12). -->
     <string name="package_detail_back">Terug</string>
     <string name="package_detail_shop_line">%1$s · %2$s</string>

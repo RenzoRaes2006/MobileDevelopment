@@ -333,4 +333,53 @@ class CustomerPackagesViewModelTest {
         assertNull(viewModel.uiState.value.offerWithId("2"))
         assertNull(viewModel.uiState.value.offerWithId("does-not-exist"))
     }
+
+    @Test
+    fun aDistanceFilter_shortensTheList_butNotTheMap() {
+        val viewModel = viewModel()
+        viewModel.startListening()
+
+        viewModel.onMaxKmChange(1)
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("2"), state.filteredOffers.map { it.pack.id })
+        assertEquals(2, state.shops.size) // the map still shows every shop
+        assertFalse(state.showsAll)
+    }
+
+    @Test
+    fun clearingTheFilters_showsEverythingAgain() {
+        val viewModel = viewModel()
+        viewModel.startListening()
+        viewModel.onMaxKmChange(1)
+        viewModel.onCategoryChange(ShopCategory.RESTAURANT)
+        assertTrue(viewModel.uiState.value.filteredOffers.isEmpty())
+
+        viewModel.onClearFilters()
+
+        assertEquals(2, viewModel.uiState.value.filteredOffers.size)
+        assertTrue(viewModel.uiState.value.showsAll)
+    }
+
+    @Test
+    fun theFilterStays_whenANewListArrives() {
+        val viewModel = viewModel()
+        viewModel.startListening()
+        viewModel.onMaxKmChange(1)
+
+        packages.packages = packages.packages + pack("3", "far")
+
+        assertEquals(listOf("2"), viewModel.uiState.value.filteredOffers.map { it.pack.id })
+    }
+
+    @Test
+    fun lastRound_showsWhatClosesWithinTwoHours() {
+        packages.packages = listOf(pack("1", "near", to = "12:40"), pack("2", "far", to = "19:30"))
+        val viewModel = viewModel() // it is 12:00
+
+        viewModel.startListening()
+
+        assertEquals(listOf("1"), viewModel.uiState.value.lastRound.map { it.offer.pack.id })
+        assertEquals(40, viewModel.uiState.value.lastRound.single().minutesLeft)
+    }
 }

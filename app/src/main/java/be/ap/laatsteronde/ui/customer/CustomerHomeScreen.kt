@@ -105,6 +105,9 @@ fun CustomerHomeScreen(
                         packages = packagesState,
                         onRetry = packagesViewModel::startListening,
                         onOpenPackage = onOpenPackage,
+                        onMaxKmChange = packagesViewModel::onMaxKmChange,
+                        onCategoryChange = packagesViewModel::onCategoryChange,
+                        onClearFilters = packagesViewModel::onClearFilters,
                         // The municipality was tapped: go to the map, where a tap chooses another place.
                         onChangeLocation = {
                             locationViewModel.onChangeLocation()

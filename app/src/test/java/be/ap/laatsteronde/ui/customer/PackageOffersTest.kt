@@ -195,4 +195,63 @@ class PackageOffersTest {
     fun isStillAvailable_notWhenNoneAreLeft() {
         assertFalse(isStillAvailable(pack("1", "near", quantity = 0), currentTime = "09:00"))
     }
+
+    private val supermarket = Shop(
+        ownerId = "super",
+        details = ShopDetails("Super", ShopCategory.SUPERMARKET, "Straat", "1", "2000", "Antwerpen", Coordinates(campus.latitude + 0.04, campus.longitude))
+    ) // about 4,4 km
+
+    private fun offers() = buildOffers(
+        listOf(pack("near", "near"), pack("super", "super"), pack("far", "far")),
+        listOf(nearShop, supermarket, farShop),
+        from = campus
+    )
+
+    @Test
+    fun filterOffers_withoutFiltersKeepsEverything() {
+        assertEquals(3, filterOffers(offers(), maxKm = null, category = null).size)
+    }
+
+    @Test
+    fun filterOffers_onDistance() {
+        assertEquals(listOf("near"), filterOffers(offers(), maxKm = 1, category = null).map { it.pack.id })
+        assertEquals(listOf("near", "super"), filterOffers(offers(), maxKm = 5, category = null).map { it.pack.id })
+    }
+
+    @Test
+    fun filterOffers_onKindOfShop_andBothTogether() {
+        assertEquals(listOf("super"), filterOffers(offers(), maxKm = null, category = ShopCategory.SUPERMARKET).map { it.pack.id })
+        assertTrue(filterOffers(offers(), maxKm = 1, category = ShopCategory.SUPERMARKET).isEmpty())
+    }
+
+    @Test
+    fun minutesBetween_countsTheMinutes() {
+        assertEquals(25, minutesBetween("18:05", "18:30"))
+        assertEquals(85, minutesBetween("18:05", "19:30"))
+        assertEquals(-5, minutesBetween("18:05", "18:00"))
+    }
+
+    @Test
+    fun lastRound_onlyWhatClosesSoon_firstClosingFirst() {
+        val list = buildOffers(
+            listOf(pack("late", "near", to = "21:00"), pack("soon", "near", to = "18:30"), pack("later", "far", to = "19:30")),
+            listOf(nearShop, farShop),
+            from = campus
+        )
+
+        val row = lastRound(list, currentTime = "18:00")
+
+        assertEquals(listOf("soon", "later"), row.map { it.offer.pack.id })
+        assertEquals(listOf(30, 90), row.map { it.minutesLeft })
+    }
+
+    @Test
+    fun lastRound_hasAtMostFiveCards() {
+        val many = (1..8).map { pack("p$it", "near", to = "18:%02d".format(10 + it)) }
+
+        val row = lastRound(buildOffers(many, listOf(nearShop), campus), currentTime = "18:00")
+
+        assertEquals(LAST_ROUND_MAX_OFFERS, row.size)
+        assertEquals("p1", row.first().offer.pack.id)
+    }
 }

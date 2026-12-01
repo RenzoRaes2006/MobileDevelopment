@@ -34,13 +34,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import be.ap.laatsteronde.R
+import be.ap.laatsteronde.data.ShopCategory
 import be.ap.laatsteronde.ui.auth.FieldError
 import be.ap.laatsteronde.ui.theme.Kraft
 
 /**
  * The Discover tab (Figma "4 - Ontdekken"): the header with the municipality (a tap lets the customer
  * change the place) and the profile button, and under it the list "Dichtbij jou" with all packages
- * of today, nearest first. A tap on a package opens its detail.
+ * of today, nearest first, with above it the filters (K6) and the row "Laatste ronde". A tap on a package opens its detail.
  */
 @Composable
 fun DiscoverScreen(
@@ -49,6 +50,9 @@ fun DiscoverScreen(
     onChangeLocation: () -> Unit,
     onRetry: () -> Unit,
     onOpenPackage: (String) -> Unit,
+    onMaxKmChange: (Int?) -> Unit,
+    onCategoryChange: (ShopCategory?) -> Unit,
+    onClearFilters: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -69,6 +73,23 @@ fun DiscoverScreen(
                 ProfileMenuButton(
                     onLogout = onLogout,
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp)
+                )
+            }
+
+            FilterRow(
+                maxKm = packages.maxKm,
+                category = packages.category,
+                onMaxKmChange = onMaxKmChange,
+                onCategoryChange = onCategoryChange,
+                onClearFilters = onClearFilters,
+                modifier = Modifier.padding(top = 16.dp)
+            )
+
+            if (packages.lastRound.isNotEmpty()) {
+                LastRoundSection(
+                    offers = packages.lastRound,
+                    onOpenPackage = onOpenPackage,
+                    modifier = Modifier.padding(top = 24.dp)
                 )
             }
 
@@ -106,9 +127,21 @@ fun DiscoverScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)
                 )
+                // There are packages, but none with these filters.
+                packages.filteredOffers.isEmpty() -> {
+                    Text(
+                        text = stringResource(R.string.filter_no_results),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                    OutlinedButton(onClick = onClearFilters, modifier = Modifier.padding(top = 12.dp)) {
+                        Text(stringResource(R.string.filter_show_all))
+                    }
+                }
                 else -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        packages.offers.forEach { offer ->
+                        packages.filteredOffers.forEach { offer ->
                             PackageOfferCard(offer, onClick = { onOpenPackage(offer.pack.id) })
                         }
                     }

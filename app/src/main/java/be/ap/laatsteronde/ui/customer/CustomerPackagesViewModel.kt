@@ -13,6 +13,7 @@ import be.ap.laatsteronde.data.FirebaseShopRepository
 import be.ap.laatsteronde.data.FoodPackage
 import be.ap.laatsteronde.data.PackageRepository
 import be.ap.laatsteronde.data.Shop
+import be.ap.laatsteronde.data.ShopCategory
 import be.ap.laatsteronde.data.ShopRepository
 import be.ap.laatsteronde.ui.merchant.shopErrorMessageFor
 import be.ap.laatsteronde.ui.merchant.timeNowAsText
@@ -28,16 +29,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The packages a customer can see, to look at only. [offers] are all packages of today with their
- * shop, nearest first (the list on Ontdekken); [shops] are the same offers grouped per shop (the
- * markers on the map). [isLoading] is only true until the first answer; a new list later replaces the old one at once.
+ * The packages a customer can see. [offers] are all packages of today with their shop, nearest first;
+ * [shops] are the same offers grouped per shop (the markers on the map). On Ontdekken the customer can
+ * filter on distance ([maxKm]) and kind of shop ([category]) (K6): [filteredOffers] is the list "Dichtbij jou"
+ * and [lastRound] the row "Laatste ronde" with those filters. The map shows all shops.
+ * [isLoading] is only true until the first answer; a new list later replaces the old one at once.
  */
 data class CustomerPackagesUiState(
     val isLoading: Boolean = true,
     val offers: List<PackageOffer> = emptyList(),
     val shops: List<ShopOffers> = emptyList(),
+    val maxKm: Int? = null,
+    val category: ShopCategory? = null,
+    val filteredOffers: List<PackageOffer> = emptyList(),
+    val lastRound: List<LastRoundOffer> = emptyList(),
     @StringRes val errorMessage: Int? = null
 ) {
+    /** True when no filter is chosen ("Alle"). */
+    val showsAll: Boolean get() = maxKm == null && category == null
+
     /** The offer with this package id for the detail screen (K7), or null when it is no longer available. */
     fun offerWithId(packageId: String): PackageOffer? = offers.firstOrNull { it.pack.id == packageId }
 }
@@ -109,6 +119,15 @@ class CustomerPackagesViewModel(
         listenJob = null
     }
 
+    /** The customer chose a distance filter, or null for any distance. */
+    fun onMaxKmChange(maxKm: Int?) = publish { it.copy(maxKm = maxKm) }
+
+    /** The customer chose a kind of shop, or null for every kind. */
+    fun onCategoryChange(category: ShopCategory?) = publish { it.copy(category = category) }
+
+    /** "Alle": no filters. */
+    fun onClearFilters() = publish { it.copy(maxKm = null, category = null) }
+
     /**
      * Looks at the clock once a minute, so a package whose pick-up window just ended disappears
      * while the customer keeps the list open. Started once, from the first [startListening].
@@ -128,7 +147,16 @@ class CustomerPackagesViewModel(
         val time = currentTime()
         val available = packages.filter { isStillAvailable(it, time) }
         val offers = buildOffers(available, shops, location)
-        _uiState.update { change(it).copy(offers = offers, shops = groupByShop(offers)) }
+        _uiState.update { state ->
+            val changed = change(state)
+            val filtered = filterOffers(offers, changed.maxKm, changed.category)
+            changed.copy(
+                offers = offers,
+                shops = groupByShop(offers),
+                filteredOffers = filtered,
+                lastRound = lastRound(filtered, time)
+            )
+        }
     }
 
     companion object {

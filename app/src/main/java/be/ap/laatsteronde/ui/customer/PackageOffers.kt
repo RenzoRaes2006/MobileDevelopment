@@ -3,6 +3,7 @@ package be.ap.laatsteronde.ui.customer
 import be.ap.laatsteronde.data.Coordinates
 import be.ap.laatsteronde.data.FoodPackage
 import be.ap.laatsteronde.data.Shop
+import be.ap.laatsteronde.data.ShopCategory
 import java.util.Locale
 import kotlin.math.asin
 import kotlin.math.cos
@@ -97,3 +98,44 @@ fun groupByShop(offers: List<PackageOffer>): List<ShopOffers> =
         .values
         .map { ShopOffers(shop = it.first().shop, offers = it, distanceMeters = it.first().distanceMeters) }
         .sortedBy { it.distanceMeters }
+
+/** The distance filters on Ontdekken (K6): at most 1, 5 or 10 km away. */
+val DISTANCE_FILTERS_KM = listOf(1, 5, 10)
+
+/** The offers within [maxKm] kilometers (null: any distance) of the [category] (null: every kind of shop). */
+fun filterOffers(offers: List<PackageOffer>, maxKm: Int?, category: ShopCategory?): List<PackageOffer> =
+    offers.filter { offer ->
+        val nearEnough = maxKm == null || offer.distanceMeters <= maxKm * METERS_PER_KILOMETER
+        val rightKind = category == null || offer.shop.details.category == category
+        nearEnough && rightKind
+    }
+
+private const val METERS_PER_KILOMETER = 1000.0
+private const val MINUTES_PER_HOUR = 60
+
+/** Minutes from [from] to [to], both "HH:mm" of the same day: from "18:05" to "18:30" is 25. */
+fun minutesBetween(from: String, to: String): Int = minutesOfDay(to) - minutesOfDay(from)
+
+private fun minutesOfDay(time: String): Int {
+    val (hours, minutes) = time.split(":").map { it.toInt() }
+    return hours * MINUTES_PER_HOUR + minutes
+}
+
+/** An offer in the row "Laatste ronde" with the minutes until its pick-up window closes. */
+data class LastRoundOffer(val offer: PackageOffer, val minutesLeft: Int)
+
+/** Only packages that close within this many minutes are in "Laatste ronde". */
+const val LAST_ROUND_WINDOW_MINUTES = 120
+
+/** At most this many cards in "Laatste ronde", so the row stays short. */
+const val LAST_ROUND_MAX_OFFERS = 5
+
+/**
+ * The row "Laatste ronde" (Figma "4 - Ontdekken"): the offers whose pick-up window closes within
+ * [LAST_ROUND_WINDOW_MINUTES] minutes from [currentTime], the one that closes first at the front.
+ */
+fun lastRound(offers: List<PackageOffer>, currentTime: String): List<LastRoundOffer> =
+    offers.map { LastRoundOffer(it, minutesBetween(currentTime, it.pack.details.pickupTo)) }
+        .filter { it.minutesLeft in 1..LAST_ROUND_WINDOW_MINUTES }
+        .sortedBy { it.minutesLeft }
+        .take(LAST_ROUND_MAX_OFFERS)
