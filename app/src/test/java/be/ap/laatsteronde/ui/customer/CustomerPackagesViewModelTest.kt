@@ -65,10 +65,10 @@ class CustomerPackagesViewModelTest {
         details = ShopDetails(name, ShopCategory.BAKER, "Straat", "1", "2000", "Antwerpen", at)
     )
 
-    private fun pack(id: String, owner: String, priceCents: Int = 400) = FoodPackage(
+    private fun pack(id: String, owner: String, priceCents: Int = 400, quantity: Int = 3, to: String = "19:30") = FoodPackage(
         id = id,
         ownerId = owner,
-        details = PackageDetails("Pakket $id", "", priceCents, 1200, 3, "2026-11-25", "18:00", "19:30"),
+        details = PackageDetails("Pakket $id", "", priceCents, 1200, quantity, "2026-11-25", "18:00", to),
         visible = true
     )
 
@@ -77,11 +77,13 @@ class CustomerPackagesViewModelTest {
 
     private lateinit var packages: FakePackageRepository
     private lateinit var shops: FakeShopRepository
+    private val dispatcher = UnconfinedTestDispatcher()
+    private var now = "12:00"
 
     @Before
     fun setUp() {
         // viewModelScope runs on Dispatchers.Main, which does not exist in a plain JVM test.
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(dispatcher)
         packages = FakePackageRepository(listOf(pack("1", "far"), pack("2", "near")))
         shops = FakeShopRepository(listOf(farShop, nearShop))
     }
@@ -91,7 +93,7 @@ class CustomerPackagesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = CustomerPackagesViewModel(packages, shops, today = { "2026-11-25" })
+    private fun viewModel() = CustomerPackagesViewModel(packages, shops, today = { "2026-11-25" }, currentTime = { now })
 
     @Test
     fun beforeTheFirstLoad_itIsLoading() {
@@ -229,5 +231,30 @@ class CustomerPackagesViewModelTest {
 
         assertEquals(3, viewModel.uiState.value.offers.size)
         assertEquals(300, viewModel.uiState.value.shops.first().fromPriceCents) // "Vanaf €3"
+    }
+
+    @Test
+    fun aPackageWhoseWindowIsOver_orThatIsSoldOut_isNotShown() {
+        packages.packages = listOf(pack("1", "near", to = "11:00"), pack("2", "near", quantity = 0), pack("3", "near"))
+        val viewModel = viewModel()
+
+        viewModel.load()
+
+        assertEquals(listOf("3"), viewModel.uiState.value.offers.map { it.pack.id })
+        assertEquals(listOf("3"), viewModel.uiState.value.shops.single().offers.map { it.pack.id })
+    }
+
+    @Test
+    fun aPackageDisappears_whenItsWindowEndsWhileTheListIsOpen() {
+        packages.packages = listOf(pack("1", "near", to = "12:30"), pack("2", "far"))
+        val viewModel = viewModel()
+        viewModel.load()
+        assertEquals(2, viewModel.uiState.value.offers.size)
+
+        now = "12:30"
+        dispatcher.scheduler.advanceTimeBy(CustomerPackagesViewModel.CLOCK_TICK_MILLIS + 1)
+
+        assertEquals(listOf("2"), viewModel.uiState.value.offers.map { it.pack.id })
+        assertEquals(1, packages.askedDates.size) // the clock does not read Firestore again
     }
 }

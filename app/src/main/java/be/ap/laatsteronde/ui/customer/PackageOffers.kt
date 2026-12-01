@@ -64,6 +64,14 @@ fun discountPercent(priceCents: Int, originalPriceCents: Int): Int {
 }
 
 /**
+ * True when a customer can still get this package (K3): at least one is left and the pick-up window is
+ * not over yet. [currentTime] is the time now as "HH:mm"; times in that form sort in the right order as text.
+ * A window that already started but did not end yet still counts.
+ */
+fun isStillAvailable(pack: FoodPackage, currentTime: String): Boolean =
+    pack.details.quantity >= 1 && pack.details.pickupTo > currentTime
+
+/**
  * Joins each package with its shop and sorts them by distance from [from], nearest first. A package
  * of a shop we do not know (for example a shop that is not complete) is left out, because the
  * customer could not see where it comes from. Packages at the same distance are sorted by the end of the pick-up window.

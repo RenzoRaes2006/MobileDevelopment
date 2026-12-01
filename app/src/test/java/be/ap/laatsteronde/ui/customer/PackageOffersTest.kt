@@ -7,6 +7,7 @@ import be.ap.laatsteronde.data.Shop
 import be.ap.laatsteronde.data.ShopCategory
 import be.ap.laatsteronde.data.ShopDetails
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -175,5 +176,23 @@ class PackageOffersTest {
     @Test
     fun groupByShop_withoutOffersIsEmpty() {
         assertTrue(groupByShop(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun isStillAvailable_beforeAndDuringTheWindow_withPackagesLeft() {
+        assertTrue(isStillAvailable(pack("1", "near", from = "18:00", to = "19:30"), currentTime = "09:00"))
+        assertTrue(isStillAvailable(pack("1", "near", from = "18:00", to = "19:30"), currentTime = "18:45"))
+        assertTrue(isStillAvailable(pack("1", "near", quantity = 1), currentTime = "09:00"))
+    }
+
+    @Test
+    fun isStillAvailable_notWhenTheWindowIsOver() {
+        assertFalse(isStillAvailable(pack("1", "near", to = "19:30"), currentTime = "19:30"))
+        assertFalse(isStillAvailable(pack("1", "near", to = "19:30"), currentTime = "21:05"))
+    }
+
+    @Test
+    fun isStillAvailable_notWhenNoneAreLeft() {
+        assertFalse(isStillAvailable(pack("1", "near", quantity = 0), currentTime = "09:00"))
     }
 }
