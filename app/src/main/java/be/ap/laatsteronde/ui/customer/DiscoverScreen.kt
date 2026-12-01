@@ -59,11 +59,18 @@ fun DiscoverScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp)
         ) {
-            DiscoverHeader(
-                municipality = municipality,
-                onChangeLocation = onChangeLocation,
-                modifier = Modifier.padding(end = 60.dp) // the profile button sits at the right
-            )
+            // The profile button scrolls with the header, so it never lies over a package card.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                DiscoverHeader(
+                    municipality = municipality,
+                    onChangeLocation = onChangeLocation,
+                    modifier = Modifier.padding(end = 60.dp) // the profile button sits at the right
+                )
+                ProfileMenuButton(
+                    onLogout = onLogout,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp)
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -109,10 +116,6 @@ fun DiscoverScreen(
             }
         }
 
-        ProfileMenuButton(
-            onLogout = onLogout,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 16.dp)
-        )
     }
 }
 

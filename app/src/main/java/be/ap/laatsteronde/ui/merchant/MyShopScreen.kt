@@ -96,13 +96,20 @@ private fun MyShopContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 108.dp) // room for the floating bar
+                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)
         ) {
-            Text(
-                text = stringResource(R.string.shop_title),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(end = 60.dp) // the profile button sits at the right
-            )
+            // The profile button scrolls with the title, so it never lies over the form.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.shop_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(end = 60.dp) // the profile button sits at the right
+                )
+                ProfileMenuButton(
+                    onLogout = onLogout,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp)
+                )
+            }
             Text(
                 text = stringResource(R.string.shop_subtitle),
                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
@@ -178,10 +185,6 @@ private fun MyShopContent(
         }
 
         // Not in this Figma frame, but on "Vandaag": without it the merchant could not log out here.
-        ProfileMenuButton(
-            onLogout = onLogout,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 16.dp)
-        )
     }
 }
 

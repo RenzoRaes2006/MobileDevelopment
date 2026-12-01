@@ -3,6 +3,7 @@ package be.ap.laatsteronde.ui.merchant
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -56,15 +57,19 @@ fun MerchantHomeScreen(
         return
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        when (tab) {
-            MerchantTab.TODAY -> TodayScreen(
-                shopName = state.shop?.details?.name,
-                viewModel = todayViewModel,
-                onNewPackage = onNewPackage,
-                onLogout = onLogout
-            )
-            MerchantTab.MY_SHOP -> MyShopScreen(viewModel = shopViewModel, onLogout = onLogout)
+    // The bar has its own strip at the bottom: no card, form or button lies behind it (feedback of the lector).
+    Column(modifier = Modifier.fillMaxSize()) {
+        // The tab takes all the room above the bar.
+        Box(modifier = Modifier.weight(1f)) {
+            when (tab) {
+                MerchantTab.TODAY -> TodayScreen(
+                    shopName = state.shop?.details?.name,
+                    viewModel = todayViewModel,
+                    onNewPackage = onNewPackage,
+                    onLogout = onLogout
+                )
+                MerchantTab.MY_SHOP -> MyShopScreen(viewModel = shopViewModel, onLogout = onLogout)
+            }
         }
 
         FloatingNavBar(
@@ -72,9 +77,9 @@ fun MerchantHomeScreen(
             selectedIndex = tab.ordinal,
             onSelect = { selectedTab = MerchantTab.entries[it] },
             modifier = Modifier
-                .align(Alignment.BottomCenter)
+                .align(Alignment.CenterHorizontally)
                 .width(270.dp) // width in the Figma: two tabs
-                .padding(bottom = 16.dp)
+                .padding(top = 8.dp, bottom = 16.dp)
         )
     }
 }

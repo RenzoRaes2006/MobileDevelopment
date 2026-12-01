@@ -91,34 +91,43 @@ private fun TodayContent(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 108.dp) // room for the floating bar
+                .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp)
         ) {
-            val closingTime = state.closingTime
-            val shopLine = when {
-                shopName == null -> null
-                closingTime == null -> shopName
-                else -> stringResource(R.string.today_shop_line, shopName, closingTime)
-            }
-            if (shopLine != null) {
-                Text(
-                    text = shopLine,
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 60.dp) // the profile button sits at the right
+            // The profile button scrolls with the title, so it never lies over a package card.
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    val closingTime = state.closingTime
+                    val shopLine = when {
+                        shopName == null -> null
+                        closingTime == null -> shopName
+                        else -> stringResource(R.string.today_shop_line, shopName, closingTime)
+                    }
+                    if (shopLine != null) {
+                        Text(
+                            text = shopLine,
+                            style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(end = 60.dp) // the profile button sits at the right
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.today_title),
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-1).sp,
+                            lineHeight = 48.sp
+                        ),
+                        modifier = Modifier.padding(end = 60.dp)
+                    )
+                }
+                ProfileMenuButton(
+                    onLogout = onLogout,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp)
                 )
             }
-            Text(
-                text = stringResource(R.string.today_title),
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1).sp,
-                    lineHeight = 48.sp
-                ),
-                modifier = Modifier.padding(end = 60.dp)
-            )
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -167,10 +176,6 @@ private fun TodayContent(
             }
         }
 
-        ProfileMenuButton(
-            onLogout = onLogout,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 26.dp, end = 16.dp)
-        )
     }
 }
 
