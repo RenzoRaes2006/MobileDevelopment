@@ -69,11 +69,10 @@ fun CustomerHomeScreen(
     val municipality by discoverViewModel.municipality.collectAsStateWithLifecycle()
     val packagesState by packagesViewModel.uiState.collectAsStateWithLifecycle()
 
-    // The packages are read when the app opens and every time the customer comes back to it, so a
-    // package that was just put online shows up.
+    // Listen to the packages while the customer looks at the app (K5, realtime); stop in the background.
     LifecycleResumeEffect(packagesViewModel) {
-        packagesViewModel.load()
-        onPauseOrDispose { }
+        packagesViewModel.startListening()
+        onPauseOrDispose { packagesViewModel.stopListening() }
     }
 
     // The list is sorted by the distance from here: the real position, or the place the customer chose.
@@ -103,7 +102,7 @@ fun CustomerHomeScreen(
                     CustomerTab.DISCOVER -> DiscoverScreen(
                         municipality = municipality,
                         packages = packagesState,
-                        onRetry = packagesViewModel::load,
+                        onRetry = packagesViewModel::startListening,
                         // The municipality was tapped: go to the map, where a tap chooses another place.
                         onChangeLocation = {
                             locationViewModel.onChangeLocation()

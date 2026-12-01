@@ -10,6 +10,8 @@ import be.ap.laatsteronde.data.ShopDetails
 import be.ap.laatsteronde.data.ShopRepository
 import com.google.firebase.FirebaseNetworkException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -42,7 +44,7 @@ class ShopViewModelTest {
             return shop
         }
 
-        override suspend fun allShops(): List<Shop> = listOfNotNull(shop)
+        override fun allShops(): Flow<List<Shop>> = flowOf(listOfNotNull(shop))
 
         override suspend fun saveMyShop(details: ShopDetails) {
             if (saveHangs) awaitCancellation()

@@ -11,6 +11,7 @@ import be.ap.laatsteronde.data.FirebasePackageRepository
 import be.ap.laatsteronde.data.FoodPackage
 import be.ap.laatsteronde.data.PackageRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +22,7 @@ import kotlinx.coroutines.withTimeout
 
 /**
  * Everything "Vandaag" shows (Figma "Vandaag"): the packages of today of the merchant.
- * [isLoading] is only true until the first answer; a refresh later keeps showing the list.
+ * [isLoading] is only true until the first answer; a new list later replaces the old one at once.
  */
 data class TodayUiState(
     val isLoading: Boolean = true,
@@ -44,24 +45,39 @@ class TodayViewModel(
     private val _uiState = MutableStateFlow(TodayUiState())
     val uiState: StateFlow<TodayUiState> = _uiState.asStateFlow()
 
+    private var listenJob: Job? = null
+    private var listeningDate: String? = null
+
     /**
-     * Reads the packages of today. Called when the screen opens, when the merchant comes back
-     * (for example from "Nieuw pakket") and for "opnieuw proberen".
+     * Starts listening to the packages of today (H5, realtime): every change in Firestore gives a new
+     * list. Called when the screen opens, when the merchant comes back and for "opnieuw proberen".
+     * A second call does nothing, unless the listening stopped after an error or a new day started.
      */
-    fun load() {
-        viewModelScope.launch {
+    fun startListening() {
+        val date = today()
+        if (listenJob?.isActive == true && date == listeningDate) return
+        listenJob?.cancel()
+        listeningDate = date
+        listenJob = viewModelScope.launch {
             try {
-                val packages = packageRepository.myPackagesOn(today())
-                _uiState.update { it.copy(isLoading = false, packages = packages, errorMessage = null) }
+                packageRepository.myPackagesOn(date).collect { packages ->
+                    _uiState.update { it.copy(isLoading = false, packages = packages, errorMessage = null) }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // An old list stays visible; only the first load fails "empty".
+                // The listening stops; an old list stays visible. Only the first time it fails "empty".
                 _uiState.update {
                     it.copy(isLoading = false, errorMessage = shopErrorMessageFor(e, R.string.error_package_load_failed))
                 }
             }
         }
+    }
+
+    /** Stops listening, for example when the app goes to the background: no reads while nobody looks. */
+    fun stopListening() {
+        listenJob?.cancel()
+        listenJob = null
     }
 
     /**

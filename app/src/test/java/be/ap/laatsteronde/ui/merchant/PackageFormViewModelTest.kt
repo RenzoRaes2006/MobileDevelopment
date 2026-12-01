@@ -9,6 +9,8 @@ import be.ap.laatsteronde.data.PhotoEncoder
 import be.ap.laatsteronde.data.PickedPhoto
 import com.google.firebase.FirebaseNetworkException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -34,9 +36,9 @@ class PackageFormViewModelTest {
         var saveHangs = false
         val created = mutableListOf<PackageDetails>()
 
-        override suspend fun myPackagesOn(date: String): List<FoodPackage> = emptyList()
+        override fun myPackagesOn(date: String): Flow<List<FoodPackage>> = emptyFlow()
 
-        override suspend fun visiblePackagesOn(date: String): List<FoodPackage> = emptyList()
+        override fun visiblePackagesOn(date: String): Flow<List<FoodPackage>> = emptyFlow()
 
         override suspend fun createPackage(details: PackageDetails) {
             if (saveHangs) awaitCancellation()

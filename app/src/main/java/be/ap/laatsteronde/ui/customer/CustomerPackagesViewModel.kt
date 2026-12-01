@@ -19,19 +19,18 @@ import be.ap.laatsteronde.ui.merchant.timeNowAsText
 import be.ap.laatsteronde.ui.merchant.todayAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * The packages a customer can see, to look at only. [offers] are all packages of today with their
  * shop, nearest first (the list on Ontdekken); [shops] are the same offers grouped per shop (the
- * markers on the map). [isLoading] is only true until the first answer; a refresh later keeps the list.
+ * markers on the map). [isLoading] is only true until the first answer; a new list later replaces the old one at once.
  */
 data class CustomerPackagesUiState(
     val isLoading: Boolean = true,
@@ -60,26 +59,35 @@ class CustomerPackagesViewModel(
     private var shops: List<Shop> = emptyList()
     private var location: Coordinates = LocationViewModel.DEFAULT_LOCATION
     private var clockJob: Job? = null
+    private var listenJob: Job? = null
+    private var listeningDate: String? = null
 
     /**
-     * Reads the packages and the shops. Called when the customer opens the app or comes back to it,
-     * so a package that was just put online shows up, and for "try again".
+     * Starts listening to the packages of today and to the shops (K5, realtime): every change in
+     * Firestore gives a new list, without reading again. Called when the customer opens the app or
+     * comes back to it, and for "opnieuw proberen". Listening once is enough: a second call does
+     * nothing, unless the listening stopped after an error or a new day started.
      */
-    fun load() {
+    fun startListening() {
         startClock()
-        viewModelScope.launch {
+        val date = today()
+        if (listenJob?.isActive == true && date == listeningDate) return
+        listenJob?.cancel()
+        listeningDate = date
+        listenJob = viewModelScope.launch {
             try {
-                coroutineScope {
-                    val newPackages = async { packageRepository.visiblePackagesOn(today()) }
-                    val newShops = async { shopRepository.allShops() }
-                    packages = newPackages.await()
-                    shops = newShops.await()
+                // combine gives a new pair every time one of the two lists changes.
+                combine(packageRepository.visiblePackagesOn(date), shopRepository.allShops()) { newPackages, newShops ->
+                    newPackages to newShops
+                }.collect { (newPackages, newShops) ->
+                    packages = newPackages
+                    shops = newShops
+                    publish { it.copy(isLoading = false, errorMessage = null) }
                 }
-                publish { it.copy(isLoading = false, errorMessage = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // An old list stays visible; only the first load fails "empty".
+                // The listening stops; an old list stays visible. Only the first time it fails "empty".
                 publish { it.copy(isLoading = false, errorMessage = shopErrorMessageFor(e, R.string.error_customer_packages_load_failed)) }
             }
         }
@@ -92,9 +100,15 @@ class CustomerPackagesViewModel(
         publish { it }
     }
 
+    /** Stops listening, for example when the app goes to the background: no reads while nobody looks. */
+    fun stopListening() {
+        listenJob?.cancel()
+        listenJob = null
+    }
+
     /**
      * Looks at the clock once a minute, so a package whose pick-up window just ended disappears
-     * while the customer keeps the list open. Started once, from the first [load].
+     * while the customer keeps the list open. Started once, from the first [startListening].
      */
     private fun startClock() {
         if (clockJob != null) return

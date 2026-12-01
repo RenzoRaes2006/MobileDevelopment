@@ -58,11 +58,10 @@ fun TodayScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Read the packages when the screen opens and again when the merchant comes back, for example
-    // after "Nieuw pakket", so a new package shows up in the list.
+    // Listen to the packages while the screen is open (H5, realtime); stop in the background.
     LifecycleResumeEffect(viewModel) {
-        viewModel.load()
-        onPauseOrDispose { }
+        viewModel.startListening()
+        onPauseOrDispose { viewModel.stopListening() }
     }
 
     TodayContent(
@@ -70,7 +69,7 @@ fun TodayScreen(
         state = state,
         onNewPackage = onNewPackage,
         onVisibleChange = viewModel::onVisibleChange,
-        onRetry = viewModel::load,
+        onRetry = viewModel::startListening,
         onLogout = onLogout,
         modifier = modifier
     )

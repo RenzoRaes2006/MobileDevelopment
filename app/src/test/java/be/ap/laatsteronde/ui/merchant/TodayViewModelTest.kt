@@ -8,6 +8,10 @@ import com.google.firebase.FirebaseNetworkException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -24,8 +28,17 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModelTest {
 
-    private class FakePackageRepository(var packages: List<FoodPackage> = emptyList()) : PackageRepository {
-        var loadError: Exception? = null
+    private class FakePackageRepository : PackageRepository {
+        /** What Firestore sends to the listener: a list, or an error that stops the listening. */
+        private val stream = MutableStateFlow<Result<List<FoodPackage>>>(Result.success(emptyList()))
+
+        /** Setting it is like a change in Firestore: the listener gets the new list. */
+        var packages: List<FoodPackage>
+            get() = stream.value.getOrDefault(emptyList())
+            set(value) { stream.value = Result.success(value) }
+
+        fun fail(error: Exception) { stream.value = Result.failure(error) }
+
         var visibleError: Exception? = null
 
         /** Like Firestore without internet: the change never finishes. */
@@ -33,13 +46,12 @@ class TodayViewModelTest {
         val askedDates = mutableListOf<String>()
         val visibleCalls = mutableListOf<Pair<String, Boolean>>()
 
-        override suspend fun myPackagesOn(date: String): List<FoodPackage> {
+        override fun myPackagesOn(date: String): Flow<List<FoodPackage>> {
             askedDates += date
-            loadError?.let { throw it }
-            return packages
+            return stream.map { it.getOrThrow() }
         }
 
-        override suspend fun visiblePackagesOn(date: String): List<FoodPackage> = packages.filter { it.visible }
+        override fun visiblePackagesOn(date: String): Flow<List<FoodPackage>> = emptyFlow()
 
         override suspend fun createPackage(details: PackageDetails) = Unit
 
@@ -78,7 +90,7 @@ class TodayViewModelTest {
     private fun viewModel() = TodayViewModel(packages, today = { "2026-11-25" })
 
     @Test
-    fun beforeTheFirstLoad_itIsLoading() {
+    fun beforeTheFirstList_itIsLoading() {
         val viewModel = viewModel()
 
         assertTrue(viewModel.uiState.value.isLoading)
@@ -86,11 +98,11 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun load_showsThePackagesOfToday() {
+    fun listening_showsThePackagesOfToday() {
         packages.packages = listOf(bread, cake)
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
@@ -100,10 +112,10 @@ class TodayViewModelTest {
     }
 
     @Test
-    fun load_withoutPackages_givesAnEmptyList() {
+    fun listening_withoutPackages_givesAnEmptyList() {
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertFalse(viewModel.uiState.value.isLoading)
         assertTrue(viewModel.uiState.value.packages.isEmpty())
@@ -115,68 +127,90 @@ class TodayViewModelTest {
         packages.packages = listOf(cake, bread) // 19:00 and 19:30
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals("19:30", viewModel.uiState.value.closingTime)
     }
 
     @Test
-    fun loadFailsWithoutInternet_showsNoInternet_andTryingAgainWorks() {
-        packages.loadError = FirebaseNetworkException("offline")
+    fun listeningFailsWithoutInternet_showsNoInternet_andTryingAgainWorks() {
+        packages.fail(FirebaseNetworkException("offline"))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
         assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isLoading)
 
-        packages.loadError = null
         packages.packages = listOf(bread)
-        viewModel.load()
+        viewModel.startListening() // "opnieuw proberen"
 
         assertNull(viewModel.uiState.value.errorMessage)
         assertEquals(listOf(bread), viewModel.uiState.value.packages)
     }
 
     @Test
-    fun loadFailsForAnotherReason_showsTheLoadError() {
-        packages.loadError = IllegalStateException("boom")
+    fun listeningFailsForAnotherReason_showsTheLoadError() {
+        packages.fail(IllegalStateException("boom"))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals(R.string.error_package_load_failed, viewModel.uiState.value.errorMessage)
     }
 
     @Test
-    fun loadingAgain_keepsTheListWhenItFails() {
+    fun anErrorLater_keepsTheList() {
         packages.packages = listOf(bread)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
-        packages.loadError = FirebaseNetworkException("offline")
-        viewModel.load()
+        packages.fail(FirebaseNetworkException("offline"))
 
         assertEquals(listOf(bread), viewModel.uiState.value.packages) // the old list is not thrown away
         assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
     }
 
     @Test
-    fun loadingAgain_showsANewPackage() {
+    fun aNewPackageInFirestore_showsUpWithoutReadingAgain() {
         packages.packages = listOf(bread)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
         packages.packages = listOf(bread, cake) // made on "Nieuw pakket"
-        viewModel.load()
 
         assertEquals(listOf(bread, cake), viewModel.uiState.value.packages)
+        assertEquals(1, packages.askedDates.size)
+    }
+
+    @Test
+    fun startingTwice_listensOnce() {
+        val viewModel = viewModel()
+
+        viewModel.startListening()
+        viewModel.startListening() // for example: the merchant comes back to the app
+
+        assertEquals(1, packages.askedDates.size)
+    }
+
+    @Test
+    fun afterStopping_startingListensAgain_andTheListStays() {
+        packages.packages = listOf(bread)
+        val viewModel = viewModel()
+        viewModel.startListening()
+
+        viewModel.stopListening() // the app went to the background
+        assertEquals(listOf(bread), viewModel.uiState.value.packages)
+        viewModel.startListening()
+
+        assertEquals(2, packages.askedDates.size)
+        assertEquals(listOf(bread), viewModel.uiState.value.packages)
     }
 
     @Test
     fun switchingOff_savesAndShowsTheNewState() {
         packages.packages = listOf(bread, cake)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
         viewModel.onVisibleChange("1", false)
 
@@ -190,7 +224,7 @@ class TodayViewModelTest {
     fun switchingOn_savesAndShowsTheNewState() {
         packages.packages = listOf(bread, cake)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
         viewModel.onVisibleChange("2", true)
 
@@ -202,7 +236,7 @@ class TodayViewModelTest {
     fun switchingToTheSameState_doesNothing() {
         packages.packages = listOf(bread)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
         viewModel.onVisibleChange("1", true) // is visible already
 
@@ -213,7 +247,7 @@ class TodayViewModelTest {
     fun switchingAnUnknownPackage_doesNothing() {
         packages.packages = listOf(bread)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
         viewModel.onVisibleChange("nope", false)
 
@@ -225,7 +259,7 @@ class TodayViewModelTest {
     fun switchWithoutInternet_goesBack_andShowsNoInternet() {
         packages.packages = listOf(bread)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
         packages.visibleError = FirebaseNetworkException("offline")
 
         viewModel.onVisibleChange("1", false)
@@ -238,7 +272,7 @@ class TodayViewModelTest {
     fun switchThatNeverFinishes_goesBackAfterTheTimeLimit() {
         packages.packages = listOf(bread)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
         packages.visibleHangs = true
 
         viewModel.onVisibleChange("1", false)
@@ -255,7 +289,7 @@ class TodayViewModelTest {
     fun switchFailsForAnotherReason_goesBack_andShowsTheVisibilityError() {
         packages.packages = listOf(cake)
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
         packages.visibleError = IllegalStateException("permission denied")
 
         viewModel.onVisibleChange("2", true)

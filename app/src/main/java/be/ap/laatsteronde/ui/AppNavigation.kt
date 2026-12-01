@@ -85,7 +85,7 @@ fun AppNavigation(
             )
         }
         composable(Routes.NEW_PACKAGE) {
-            // The cross and a successful save both go back to "Vandaag", which then reads the list again.
+            // The cross and a successful save both go back to "Vandaag"; its realtime list already has the new package.
             NewPackageScreen(onDone = { navController.popBackStack() })
         }
     }

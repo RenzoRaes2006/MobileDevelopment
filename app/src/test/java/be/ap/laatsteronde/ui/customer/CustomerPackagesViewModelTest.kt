@@ -12,6 +12,10 @@ import be.ap.laatsteronde.data.ShopRepository
 import com.google.firebase.FirebaseNetworkException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -27,16 +31,33 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CustomerPackagesViewModelTest {
 
-    private class FakePackageRepository(var packages: List<FoodPackage> = emptyList()) : PackageRepository {
-        var loadError: Exception? = null
+    /** What Firestore sends to a listener: a list, or an error that stops the listening. */
+    private class FakeStream<T>(first: List<T>) {
+        private val stream = MutableStateFlow<Result<List<T>>>(Result.success(first))
+
+        /** Setting it is like a change in Firestore: the listener gets the new list. */
+        var items: List<T>
+            get() = stream.value.getOrDefault(emptyList())
+            set(value) { stream.value = Result.success(value) }
+
+        fun fail(error: Exception) { stream.value = Result.failure(error) }
+
+        fun asFlow(): Flow<List<T>> = stream.map { it.getOrThrow() }
+    }
+
+    private class FakePackageRepository(packages: List<FoodPackage>) : PackageRepository {
+        val stream = FakeStream(packages)
         val askedDates = mutableListOf<String>()
 
-        override suspend fun myPackagesOn(date: String): List<FoodPackage> = emptyList()
+        var packages: List<FoodPackage>
+            get() = stream.items
+            set(value) { stream.items = value }
 
-        override suspend fun visiblePackagesOn(date: String): List<FoodPackage> {
+        override fun myPackagesOn(date: String): Flow<List<FoodPackage>> = emptyFlow()
+
+        override fun visiblePackagesOn(date: String): Flow<List<FoodPackage>> {
             askedDates += date
-            loadError?.let { throw it }
-            return packages
+            return stream.asFlow()
         }
 
         override suspend fun createPackage(details: PackageDetails) = Unit
@@ -44,15 +65,12 @@ class CustomerPackagesViewModelTest {
         override suspend fun setVisible(packageId: String, visible: Boolean) = Unit
     }
 
-    private class FakeShopRepository(var shops: List<Shop> = emptyList()) : ShopRepository {
-        var loadError: Exception? = null
+    private class FakeShopRepository(shops: List<Shop>) : ShopRepository {
+        val stream = FakeStream(shops)
 
         override suspend fun myShop(): Shop? = null
 
-        override suspend fun allShops(): List<Shop> {
-            loadError?.let { throw it }
-            return shops
-        }
+        override fun allShops(): Flow<List<Shop>> = stream.asFlow()
 
         override suspend fun saveMyShop(details: ShopDetails) = Unit
     }
@@ -96,7 +114,7 @@ class CustomerPackagesViewModelTest {
     private fun viewModel() = CustomerPackagesViewModel(packages, shops, today = { "2026-11-25" }, currentTime = { now })
 
     @Test
-    fun beforeTheFirstLoad_itIsLoading() {
+    fun beforeTheFirstList_itIsLoading() {
         val state = viewModel().uiState.value
 
         assertTrue(state.isLoading)
@@ -104,10 +122,10 @@ class CustomerPackagesViewModelTest {
     }
 
     @Test
-    fun load_showsThePackagesWithTheirShop_nearestFirst() {
+    fun listening_showsThePackagesWithTheirShop_nearestFirst() {
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
@@ -118,20 +136,20 @@ class CustomerPackagesViewModelTest {
     }
 
     @Test
-    fun load_asksOnlyForTheDateOfToday() {
+    fun listening_asksOnlyForTheDateOfToday() {
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals(listOf("2026-11-25"), packages.askedDates)
     }
 
     @Test
-    fun load_withoutPackages_givesAnEmptyList() {
+    fun listening_withoutPackages_givesAnEmptyList() {
         packages.packages = emptyList()
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertFalse(viewModel.uiState.value.isLoading)
         assertTrue(viewModel.uiState.value.offers.isEmpty())
@@ -143,7 +161,7 @@ class CustomerPackagesViewModelTest {
         packages.packages = listOf(pack("1", "near"), pack("2", "nobody"))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals(listOf("1"), viewModel.uiState.value.offers.map { it.pack.id })
     }
@@ -151,7 +169,7 @@ class CustomerPackagesViewModelTest {
     @Test
     fun movingToAnotherPlace_sortsAgainWithoutReading() {
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
         assertEquals("Dichtbij", viewModel.uiState.value.offers.first().shop.details.name)
 
         viewModel.onLocationChanged(willebroek)
@@ -162,11 +180,11 @@ class CustomerPackagesViewModelTest {
     }
 
     @Test
-    fun aLocationBeforeTheFirstLoad_isUsedForTheFirstList() {
+    fun aLocationBeforeTheFirstList_isUsedForTheFirstList() {
         val viewModel = viewModel()
         viewModel.onLocationChanged(willebroek)
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals("Veraf", viewModel.uiState.value.offers.first().shop.details.name)
     }
@@ -174,7 +192,7 @@ class CustomerPackagesViewModelTest {
     @Test
     fun sameLocationAgain_changesNothing() {
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
         val before = viewModel.uiState.value
 
         viewModel.onLocationChanged(campus)
@@ -183,54 +201,100 @@ class CustomerPackagesViewModelTest {
     }
 
     @Test
-    fun loadFailsWithoutInternet_showsNoInternet_andTryingAgainWorks() {
-        packages.loadError = FirebaseNetworkException("offline")
+    fun listeningFailsWithoutInternet_showsNoInternet_andTryingAgainWorks() {
+        packages.stream.fail(FirebaseNetworkException("offline"))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
         assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
         assertFalse(viewModel.uiState.value.isLoading)
 
-        packages.loadError = null
-        viewModel.load()
+        packages.packages = listOf(pack("1", "far"), pack("2", "near"))
+        viewModel.startListening() // "opnieuw proberen"
 
         assertNull(viewModel.uiState.value.errorMessage)
         assertEquals(2, viewModel.uiState.value.offers.size)
     }
 
     @Test
-    fun loadFailsInTheShops_showsTheLoadError() {
-        shops.loadError = IllegalStateException("boom")
+    fun listeningFailsInTheShops_showsTheLoadError() {
+        shops.stream.fail(IllegalStateException("boom"))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals(R.string.error_customer_packages_load_failed, viewModel.uiState.value.errorMessage)
         assertTrue(viewModel.uiState.value.offers.isEmpty())
     }
 
     @Test
-    fun loadingAgain_keepsTheListWhenItFails() {
+    fun anErrorLater_keepsTheList() {
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
-        packages.loadError = FirebaseNetworkException("offline")
-        viewModel.load()
+        packages.stream.fail(FirebaseNetworkException("offline"))
 
         assertEquals(2, viewModel.uiState.value.offers.size) // the old list is not thrown away
         assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
     }
 
     @Test
-    fun loadingAgain_showsANewPackage() {
+    fun aNewPackageInFirestore_showsUpWithoutReadingAgain() {
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
 
         packages.packages = packages.packages + pack("3", "near", priceCents = 300)
-        viewModel.load()
 
         assertEquals(3, viewModel.uiState.value.offers.size)
         assertEquals(300, viewModel.uiState.value.shops.first().fromPriceCents) // "Vanaf €3"
+        assertEquals(1, packages.askedDates.size)
+    }
+
+    @Test
+    fun aPackageThatIsSoldOutOrTakenOffline_disappearsAtOnce() {
+        val viewModel = viewModel()
+        viewModel.startListening()
+
+        // Someone reserved the last one of package 1 (K5); package 2 was taken offline, so Firestore leaves it out.
+        packages.packages = listOf(pack("1", "far", quantity = 0))
+
+        assertTrue(viewModel.uiState.value.offers.isEmpty())
+        assertTrue(viewModel.uiState.value.shops.isEmpty())
+    }
+
+    @Test
+    fun aNewShop_makesItsPackagesVisible() {
+        packages.packages = listOf(pack("1", "new"))
+        val viewModel = viewModel()
+        viewModel.startListening()
+        assertTrue(viewModel.uiState.value.offers.isEmpty()) // shop not known yet
+
+        shops.stream.items = listOf(farShop, nearShop, shop("new", "Nieuw", campus))
+
+        assertEquals(listOf("1"), viewModel.uiState.value.offers.map { it.pack.id })
+    }
+
+    @Test
+    fun startingTwice_listensOnce() {
+        val viewModel = viewModel()
+
+        viewModel.startListening()
+        viewModel.startListening() // for example: the customer comes back to the app
+
+        assertEquals(1, packages.askedDates.size)
+    }
+
+    @Test
+    fun afterStopping_startingListensAgain_andTheListStays() {
+        val viewModel = viewModel()
+        viewModel.startListening()
+
+        viewModel.stopListening() // the app went to the background
+        assertEquals(2, viewModel.uiState.value.offers.size)
+        viewModel.startListening()
+
+        assertEquals(2, packages.askedDates.size)
+        assertEquals(2, viewModel.uiState.value.offers.size)
     }
 
     @Test
@@ -238,7 +302,7 @@ class CustomerPackagesViewModelTest {
         packages.packages = listOf(pack("1", "near", to = "11:00"), pack("2", "near", quantity = 0), pack("3", "near"))
         val viewModel = viewModel()
 
-        viewModel.load()
+        viewModel.startListening()
 
         assertEquals(listOf("3"), viewModel.uiState.value.offers.map { it.pack.id })
         assertEquals(listOf("3"), viewModel.uiState.value.shops.single().offers.map { it.pack.id })
@@ -248,7 +312,7 @@ class CustomerPackagesViewModelTest {
     fun aPackageDisappears_whenItsWindowEndsWhileTheListIsOpen() {
         packages.packages = listOf(pack("1", "near", to = "12:30"), pack("2", "far"))
         val viewModel = viewModel()
-        viewModel.load()
+        viewModel.startListening()
         assertEquals(2, viewModel.uiState.value.offers.size)
 
         now = "12:30"

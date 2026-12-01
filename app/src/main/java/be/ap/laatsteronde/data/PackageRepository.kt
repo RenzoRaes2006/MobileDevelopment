@@ -4,6 +4,9 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -40,14 +43,18 @@ data class FoodPackage(
  * instead of Firebase. Packages are stored in packages/{id}, with the uid of the merchant as ownerId.
  */
 interface PackageRepository {
-    /** The packages of the signed-in merchant with a pick-up window on [date] ("yyyy-MM-dd"), oldest first. */
-    suspend fun myPackagesOn(date: String): List<FoodPackage>
+    /**
+     * The packages of the signed-in merchant with a pick-up window on [date] ("yyyy-MM-dd"), oldest first.
+     * Realtime (H5): the flow gives a new list every time one of these packages changes.
+     */
+    fun myPackagesOn(date: String): Flow<List<FoodPackage>>
 
     /**
      * The packages of all shops with a pick-up window on [date] ("yyyy-MM-dd") that the merchant
      * has switched visible: what a customer may see. Offline packages are not in it.
+     * Realtime (K5): a package that is put online, taken offline or changed gives a new list at once.
      */
-    suspend fun visiblePackagesOn(date: String): List<FoodPackage>
+    fun visiblePackagesOn(date: String): Flow<List<FoodPackage>>
 
     /** Creates a package of the signed-in merchant, visible for customers. Throws the Firebase exception when it fails. */
     suspend fun createPackage(details: PackageDetails)
@@ -65,30 +72,23 @@ class FirebasePackageRepository(
     private fun signedInUid(): String =
         auth.currentUser?.uid ?: error("Nobody is signed in")
 
-    override suspend fun myPackagesOn(date: String): List<FoodPackage> {
+    override fun myPackagesOn(date: String): Flow<List<FoodPackage>> {
         val uid = signedInUid()
-        val snapshot = firestore.collection(PACKAGES)
+        // snapshots() keeps listening: Firestore sends the whole list again after every change.
+        return firestore.collection(PACKAGES)
             .whereEqualTo("ownerId", uid)
             .whereEqualTo("pickupDate", date)
-            .get()
-            .await()
-        // Sorted here, not by Firestore: ordering on a second field would need an index.
-        return snapshot.documents
-            .sortedBy { it.getTimestamp("createdAt")?.seconds ?: Long.MAX_VALUE }
-            .mapNotNull { it.toFoodPackage() }
+            .snapshots()
+            .map { snapshot -> snapshot.documents.toSortedPackages() }
     }
 
-    override suspend fun visiblePackagesOn(date: String): List<FoodPackage> {
+    override fun visiblePackagesOn(date: String): Flow<List<FoodPackage>> =
         // Two "equal to" filters need no extra index in Firestore.
-        val snapshot = firestore.collection(PACKAGES)
+        firestore.collection(PACKAGES)
             .whereEqualTo("pickupDate", date)
             .whereEqualTo("visible", true)
-            .get()
-            .await()
-        return snapshot.documents
-            .sortedBy { it.getTimestamp("createdAt")?.seconds ?: Long.MAX_VALUE }
-            .mapNotNull { it.toFoodPackage() }
-    }
+            .snapshots()
+            .map { snapshot -> snapshot.documents.toSortedPackages() }
 
     override suspend fun createPackage(details: PackageDetails) {
         val uid = signedInUid()
@@ -128,6 +128,14 @@ class FirebasePackageRepository(
             null
         }.await()
     }
+
+    /**
+     * Oldest first. Sorted here, not by Firestore: ordering on a second field would need an index.
+     * A new package has no createdAt yet in the first snapshot (the server fills it in), so it goes last.
+     */
+    private fun List<DocumentSnapshot>.toSortedPackages(): List<FoodPackage> =
+        sortedBy { it.getTimestamp("createdAt")?.seconds ?: Long.MAX_VALUE }
+            .mapNotNull { it.toFoodPackage() }
 
     /** A document that is not complete counts as "no package" instead of crashing the list. */
     private fun DocumentSnapshot.toFoodPackage(): FoodPackage? {

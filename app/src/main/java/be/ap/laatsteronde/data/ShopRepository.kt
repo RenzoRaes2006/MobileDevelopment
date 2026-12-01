@@ -3,6 +3,9 @@ package be.ap.laatsteronde.data
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 /** The kinds of shop in the dropdown "Categorie" of the Figma. [firestoreValue] is what we store. */
@@ -34,8 +37,11 @@ interface ShopRepository {
     /** The shop of the signed-in merchant, or null when they did not create one yet. */
     suspend fun myShop(): Shop?
 
-    /** All shops, for the customers: where the packages come from. Incomplete documents are left out. */
-    suspend fun allShops(): List<Shop>
+    /**
+     * All shops, for the customers: where the packages come from. Incomplete documents are left out.
+     * Realtime, so the packages of a shop that was just created can be shown too.
+     */
+    fun allShops(): Flow<List<Shop>>
 
     /** Creates the shop of the signed-in merchant, or replaces it. Throws the Firebase exception when it fails. */
     suspend fun saveMyShop(details: ShopDetails)
@@ -57,8 +63,10 @@ class FirebaseShopRepository(
         return document.toShop(ownerId = uid)
     }
 
-    override suspend fun allShops(): List<Shop> =
-        firestore.collection(SHOPS).get().await().documents.mapNotNull { it.toShop(ownerId = it.id) }
+    override fun allShops(): Flow<List<Shop>> =
+        firestore.collection(SHOPS)
+            .snapshots()
+            .map { snapshot -> snapshot.documents.mapNotNull { it.toShop(ownerId = it.id) } }
 
     /** A document that is not complete (for example from an older version) counts as "no shop". */
     private fun DocumentSnapshot.toShop(ownerId: String): Shop? {
