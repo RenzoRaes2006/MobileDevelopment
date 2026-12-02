@@ -84,10 +84,10 @@ const LAST_MINUTE = 23 * 60 + 59; // a window must end today: the rules want pic
 const asTime = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 const quarter = (minutes) => Math.ceil(minutes / 15) * 15;
 
-/** 'soon': started half an hour ago, ends within the hour. 'later': starts in an hour, lasts three hours. */
+/** 'soon': started half an hour ago, ends in about an hour (long enough to run a whole demo). 'later': starts in an hour, lasts three hours. */
 function windowFor(closes) {
   if (closes === 'soon') {
-    return { from: asTime(Math.max(quarter(minutesNow) - 30, 0)), to: asTime(Math.min(quarter(minutesNow) + 45, LAST_MINUTE)) };
+    return { from: asTime(Math.max(quarter(minutesNow) - 30, 0)), to: asTime(Math.min(quarter(minutesNow) + 60, LAST_MINUTE)) };
   }
   const from = Math.min(quarter(minutesNow) + 60, LAST_MINUTE - 30);
   return { from: asTime(from), to: asTime(Math.min(from + 180, LAST_MINUTE)) };
