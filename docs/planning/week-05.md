@@ -15,10 +15,16 @@ Daarna (8/12) alles van eerdere weken opnieuw doorlopen en naast de opgave geleg
 - [x] Hersteld volgens de opgave: afstand met OSMDroid (`distanceToAsDouble`) in km; adres-cache met 4 decimalen, ook voor de winkelpin; maximaal 1 Nominatim-verzoek per seconde
 - [x] Ook hersteld: huisnummer "18-22,18A" wordt het eerste nummer; datum bij "Vroeger" leesbaar (wo 25 nov)
 
+Tweede testronde ('s avonds), met nieuwe testaccounts:
+- [x] Twee klanten reserveren tegelijk het laatste stuk: één lukt, de andere wordt door de security rules geweigerd
+- [x] Registreren als klant en handelaar, "e-mail al in gebruik" en "geen internet", winkelpin verslepen, formulieren draaien
+- [x] Zonder internet: winkel opslaan, pakket online zetten, schakelaar en reserveren geven een melding en er blijft niets in de wachtrij staan
+- [x] Een tweede klant op hetzelfde toestel ziet alleen de eigen bestellingen
+
 ## Problemen / niet gelukt
-- Reserveren zonder internet geeft pas na 25 tot 60 seconden "Geen internetverbinding" (zo lang probeert Firestore de transactie). Bewust geen eigen tijdslimiet: die zou een dubbele reservatie kunnen geven.
+- Reserveren zonder internet geeft pas na 17 tot 60 seconden "Geen internetverbinding" (zo lang probeert Firestore de transactie). Bewust geen eigen tijdslimiet: die zou een dubbele reservatie kunnen geven.
 - Liggend scherm: de reserveerbalk neemt de helft van het detail in (liggend is geen prioriteit).
-- Niet getest: twee klanten die echt tegelijk reserveren, en een tweede klantaccount op hetzelfde toestel (er is maar één testklant). De tweede emulator bleef te traag; getest op één toestel.
+- Niet getest: de reset-mail echt ontvangen, en een echte telefoon (alleen de emulator, op één toestel).
 - Op het testaccount van de klant staan testreservaties (code TEST22 en "Regeltest"). De app kan ze niet verwijderen; voor een demo wissen in de Firebase-console.
 
 ## Tegen volgende week (9/12)
@@ -31,7 +37,9 @@ Daarna (8/12) alles van eerdere weken opnieuw doorlopen en naast de opgave geleg
 - [ ] Favorieten: hartje op het detail en de pakketkaart, lokaal in Room (`FavoriteStore`), eigen tabblad (K12)
 - [ ] G1/G2/G3 nalopen op alle schermen (geen internet, rotatie, laadindicatoren)
   - Al gezien: "Ontdekken" toont zonder internet de bewaarde lijst zonder melding
-  - Nakijken: opstarten zonder internet en zonder bewaard profiel logt de gebruiker uit
+  - Bevestigd: opstarten zonder internet en zonder bewaard profiel logt de gebruiker uit, zonder uitleg
+  - Klein: bij "Nieuw pakket" staat de foutmelding half achter de knop
+  - Klein: de kaart van de klant en de reservaties van een pakket hebben geen laadindicator
 - [ ] Should's als de Must's af zijn: reservatie annuleren (K11), reservatie als opgehaald markeren (H6)
 
 ## Vragen voor de docent
