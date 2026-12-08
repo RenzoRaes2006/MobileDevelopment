@@ -11,7 +11,7 @@ Gebouwd en getest op 8/12 (branch `feature-K8-reserveren`). Check groen (build, 
 - [x] K5 (opmerking van de lector over `snapshots()`): reserveert iemand anders het laatste pakket, dan verdwijnt het meteen uit de lijst (getest met een reservatie van buiten de app)
 
 Daarna (8/12) alles van eerdere weken opnieuw doorlopen en naast de opgave gelegd:
-- [x] Opnieuw getest op de emulator, geen crashes: inloggen met fouten, locatie weigeren en zelf kiezen, lijst en filters, kaart, detail, reserveren, ticket, bestellingen (ook offline), winkelpin met automatisch adres, nieuw pakket met foto uit de galerij, offline halen, reservaties bij de handelaar
+- [x] Opnieuw getest op de emulator, geen crashes: inloggen met fouten, locatie weigeren en zelf kiezen, lijst en filters, kaart, detail, reserveren, ticket, bestellingen (ook offline), winkelpin met automatisch adres, nieuw pakket met foto uit galerij en camera (ingevuld formulier overleeft draaien), offline halen, reservaties bij de handelaar
 - [x] Hersteld volgens de opgave: afstand met OSMDroid (`distanceToAsDouble`) in km; adres-cache met 4 decimalen, ook voor de winkelpin; maximaal 1 Nominatim-verzoek per seconde
 - [x] Ook hersteld: huisnummer "18-22,18A" wordt het eerste nummer; datum bij "Vroeger" leesbaar (wo 25 nov)
 
