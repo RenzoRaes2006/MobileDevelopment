@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.local.CachedReservation
@@ -38,12 +37,6 @@ import be.ap.laatsteronde.ui.theme.TextDark
 @Composable
 fun OrdersScreen(viewModel: OrdersViewModel, onLogout: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    // Keep the saved orders up to date while the screen is open; stop in the background.
-    LifecycleResumeEffect(viewModel) {
-        viewModel.startSync()
-        onPauseOrDispose { viewModel.stopSync() }
-    }
 
     Column(
         modifier = Modifier

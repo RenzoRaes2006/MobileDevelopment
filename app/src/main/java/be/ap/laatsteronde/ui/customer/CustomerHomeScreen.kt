@@ -87,6 +87,12 @@ fun CustomerHomeScreen(
         onPauseOrDispose { packagesViewModel.stopListening() }
     }
 
+    // Keep the orders on the phone up to date on every tab, so they are there without internet (K10).
+    LifecycleResumeEffect(ordersViewModel) {
+        ordersViewModel.startSync()
+        onPauseOrDispose { ordersViewModel.stopSync() }
+    }
+
     // The list is sorted by the distance from here: the real position, or the place the customer chose.
     LaunchedEffect(locationState.location) {
         packagesViewModel.onLocationChanged(locationState.location)
