@@ -100,4 +100,14 @@ class NominatimResponseTest {
 
         assertNull(response.address?.municipalityName())
     }
+
+    @Test
+    fun severalHouseNumbersWithACommaGiveTheFirst() {
+        val address = NominatimAddress(
+            municipality = "Antwerpen", city = null, town = null, village = null,
+            road = "Van de Wervestraat", houseNumber = "18-22,18A,22A", postcode = "2060"
+        )
+
+        org.junit.Assert.assertEquals("18-22", address.addressParts()?.houseNumber)
+    }
 }

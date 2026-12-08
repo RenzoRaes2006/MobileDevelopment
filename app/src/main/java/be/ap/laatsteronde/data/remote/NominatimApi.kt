@@ -31,8 +31,9 @@ data class NominatimAddress(
     fun addressParts(): AddressParts? {
         val parts = AddressParts(
             street = road.orEmpty().trim(),
-            // A big building has several numbers in OpenStreetMap ("51;53;55"): a shop needs one, the first.
-            houseNumber = houseNumber.orEmpty().substringBefore(';').trim(),
+            // A big building has several numbers in OpenStreetMap ("51;53;55" or "18-22,18A"): a shop needs
+            // one, the first.
+            houseNumber = houseNumber.orEmpty().substringBefore(';').substringBefore(',').trim(),
             postcode = postcode.orEmpty().trim(),
             municipality = municipalityName().orEmpty()
         )
