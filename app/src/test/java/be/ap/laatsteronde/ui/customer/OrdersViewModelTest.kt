@@ -30,6 +30,12 @@ class OrdersViewModelTest {
     private fun viewModel() = OrdersViewModel(repository, today = { "2026-11-25" }, currentTime = { "19:00" })
 
     @Test
+    fun orderDate_isShortAndInDutch() {
+        assertEquals("wo 25 nov", formatOrderDate("2026-11-25"))
+        assertEquals("geen datum", formatOrderDate("geen datum"))
+    }
+
+    @Test
     fun orders_areSplitInActiveAndPast() {
         val open = reservation("open")
         val over = reservation("over", to = "18:30")

@@ -93,6 +93,9 @@ interface NominatimApi {
     companion object {
         private const val BASE_URL = "https://nominatim.openstreetmap.org/"
 
+        /** One for the whole app: every screen shares the same limit. */
+        private val spacer = RequestSpacer()
+
         /**
          * Nominatim's usage rules ask for a User-Agent that names the app (no default
          * library name), and we ask for Dutch place names.
@@ -100,6 +103,7 @@ interface NominatimApi {
         fun create(userAgent: String): NominatimApi {
             val client = OkHttpClient.Builder()
                 .addInterceptor { chain ->
+                    spacer.waitForTurn() // runs on a background thread of OkHttp, never on the main thread
                     chain.proceed(
                         chain.request().newBuilder()
                             .header("User-Agent", userAgent)

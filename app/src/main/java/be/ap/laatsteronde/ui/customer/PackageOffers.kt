@@ -4,13 +4,9 @@ import be.ap.laatsteronde.data.Coordinates
 import be.ap.laatsteronde.data.FoodPackage
 import be.ap.laatsteronde.data.Shop
 import be.ap.laatsteronde.data.ShopCategory
+import org.osmdroid.util.GeoPoint
 import java.util.Locale
-import kotlin.math.asin
-import kotlin.math.cos
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** A package with the shop it comes from and how far that shop is from the customer. */
 data class PackageOffer(
@@ -35,22 +31,14 @@ data class ShopOffers(
     val pickupTo: String get() = offers.maxOf { it.pack.details.pickupTo }
 }
 
-private const val EARTH_RADIUS_METERS = 6_371_000.0
+/** The distance between two places in meters, as OSMDroid calculates it. */
+fun distanceBetween(from: Coordinates, to: Coordinates): Double =
+    GeoPoint(from.latitude, from.longitude).distanceToAsDouble(GeoPoint(to.latitude, to.longitude))
 
-/** The distance over the earth between two places in meters (haversine formula). */
-fun distanceBetween(from: Coordinates, to: Coordinates): Double {
-    val latitudeDelta = Math.toRadians(to.latitude - from.latitude)
-    val longitudeDelta = Math.toRadians(to.longitude - from.longitude)
-    val a = sin(latitudeDelta / 2).pow(2) +
-        cos(Math.toRadians(from.latitude)) * cos(Math.toRadians(to.latitude)) * sin(longitudeDelta / 2).pow(2)
-    return 2 * EARTH_RADIUS_METERS * asin(sqrt(a))
-}
-
-/** A distance as the customer reads it: "350 m" under a kilometer, "1,2 km" above (as in the Figma, with a comma). */
+/** A distance as the customer reads it, in km with a comma ("0,4 km"); whole kilometers from 10 km on. */
 fun formatDistance(meters: Double): String {
-    val roundedMeters = ((meters / 10).roundToInt() * 10).coerceAtLeast(10)
-    if (roundedMeters < 1000) return "%d m".format(Locale.ROOT, roundedMeters)
-    val kilometers = (meters / 100).roundToInt() / 10.0
+    // Never "0,0 km": there is always some distance to walk.
+    val kilometers = ((meters / 100).roundToInt() / 10.0).coerceAtLeast(0.1)
     return if (kilometers < 10.0) {
         "%.1f km".format(Locale.ROOT, kilometers).replace('.', ',')
     } else {

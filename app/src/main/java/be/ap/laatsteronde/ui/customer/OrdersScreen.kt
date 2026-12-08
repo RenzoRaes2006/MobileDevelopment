@@ -139,7 +139,7 @@ private fun PastOrderCard(order: CachedReservation) {
         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
             Text(order.bagTitle, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(R.string.orders_shop_line, order.storeName, order.pickupDate),
+                text = stringResource(R.string.orders_shop_line, order.storeName, formatOrderDate(order.pickupDate)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

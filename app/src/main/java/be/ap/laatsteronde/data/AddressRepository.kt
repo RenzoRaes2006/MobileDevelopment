@@ -67,23 +67,33 @@ class CachedAddressRepository(
         }
     }
 
-    /**
-     * Not cached: a merchant looks up one address when placing the pin of the shop, and the
-     * saved shop keeps the address, so there is nothing to look up twice.
-     */
+    /** Saved too, under its own key: this answer is at building level, the municipality is not. */
     override suspend fun addressAt(coordinates: Coordinates): AddressParts? {
+        val key = "${locationKey(coordinates)}@$ADDRESS_ZOOM"
+        val saved = dao.find(key)
+        if (saved != null && now() - saved.savedAtMillis < MAX_AGE_MILLIS) {
+            return saved.toAddressParts()
+        }
         return try {
-            api.reverse(coordinates.latitude, coordinates.longitude, zoom = ADDRESS_ZOOM)
+            val parts = api.reverse(coordinates.latitude, coordinates.longitude, zoom = ADDRESS_ZOOM)
                 .address?.addressParts()
+            if (parts != null) {
+                dao.save(
+                    CachedAddress(key, parts.municipality, now(), parts.street, parts.houseNumber, parts.postcode)
+                )
+            }
+            parts ?: saved?.toAddressParts()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            null
+            saved?.toAddressParts()
         }
     }
 
+    private fun CachedAddress.toAddressParts() = AddressParts(street, houseNumber, postcode, municipality)
+
     /**
-     * Not cached either. When Nominatim does not know the house number, the street alone is tried:
+     * Not cached: this searches typed text. When Nominatim does not know the house number, the street alone is tried:
      * the pin then stands in the street and the merchant can move it to the door.
      */
     override suspend fun locationOf(address: AddressParts): Coordinates? {
@@ -114,9 +124,9 @@ class CachedAddressRepository(
         /** Municipalities hardly change, so a saved answer is good for 30 days. */
         private val MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(30)
 
-        /** Coordinates rounded to 3 decimals (about 100 meters), so nearby positions share one saved answer. */
+        /** Coordinates rounded to 4 decimals (about 10 meters), so nearby positions share one saved answer. */
         fun locationKey(coordinates: Coordinates): String =
-            String.format(Locale.US, "%.3f,%.3f", coordinates.latitude, coordinates.longitude)
+            String.format(Locale.US, "%.4f,%.4f", coordinates.latitude, coordinates.longitude)
 
         /** The real repository: Nominatim over the internet and the Room database of the app. */
         fun create(context: Context): CachedAddressRepository = CachedAddressRepository(

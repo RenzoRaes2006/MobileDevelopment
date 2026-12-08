@@ -41,16 +41,10 @@ class PackageOffersTest {
     }
 
     @Test
-    fun formatDistance_underAKilometerIsInMetersRoundedToTen() {
-        assertEquals("10 m", formatDistance(0.0)) // never "0 m": there is always some distance to walk
-        assertEquals("10 m", formatDistance(4.0))
-        assertEquals("350 m", formatDistance(347.0))
-        assertEquals("990 m", formatDistance(994.0))
-    }
-
-    @Test
-    fun formatDistance_aKilometerOrMoreIsInKilometersWithAComma() {
-        assertEquals("1,0 km", formatDistance(995.0)) // not "1000 m"
+    fun formatDistance_isInKilometersWithAComma() {
+        assertEquals("0,1 km", formatDistance(0.0)) // never "0,0 km"
+        assertEquals("0,3 km", formatDistance(347.0))
+        assertEquals("1,0 km", formatDistance(995.0))
         assertEquals("1,2 km", formatDistance(1_240.0))
         assertEquals("9,9 km", formatDistance(9_940.0))
     }

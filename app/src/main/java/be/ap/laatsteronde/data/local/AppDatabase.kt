@@ -6,7 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 
 /** The local database of the app: the address cache and the saved reservations. */
-@Database(entities = [CachedAddress::class, CachedReservation::class], version = 2, exportSchema = false)
+@Database(entities = [CachedAddress::class, CachedReservation::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun addressDao(): AddressDao
     abstract fun reservationDao(): ReservationDao

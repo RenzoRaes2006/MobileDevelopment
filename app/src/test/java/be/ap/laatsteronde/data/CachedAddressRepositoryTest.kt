@@ -89,7 +89,7 @@ class CachedAddressRepositoryTest {
 
         assertEquals("Antwerpen", result)
         assertEquals(1, api.calls)
-        assertEquals("Antwerpen", dao.rows["51.230,4.416"]?.municipality)
+        assertEquals("Antwerpen", dao.rows["51.2302,4.4161"]?.municipality)
     }
 
     @Test
@@ -107,7 +107,7 @@ class CachedAddressRepositoryTest {
     fun nearbyPosition_sharesTheSavedAnswer() = runTest {
         repository.municipalityAt(place)
 
-        repository.municipalityAt(Coordinates(latitude = 51.230201, longitude = 4.416180)) // a few meters away
+        repository.municipalityAt(Coordinates(latitude = 51.230199, longitude = 4.416140)) // a few meters away
 
         assertEquals(1, api.calls)
     }
@@ -175,10 +175,26 @@ class CachedAddressRepositoryTest {
     }
 
     @Test
-    fun addressAt_isNotSavedInTheMunicipalityCache() = runTest {
+    fun addressAt_theSecondTimeComesFromTheCache() = runTest {
+        api.road = "Ellermanstraat"
+        api.houseNumber = "12"
+        api.postcode = "2060"
+        repository.addressAt(place)
+        api.error = IOException("offline") // would fail if it were asked again
+
+        val result = repository.addressAt(place)
+
+        assertEquals(AddressParts("Ellermanstraat", "12", "2060", "Antwerpen"), result)
+        assertEquals(1, api.calls)
+    }
+
+    @Test
+    fun addressAt_doesNotReplaceTheSavedMunicipality() = runTest {
+        repository.municipalityAt(place)
+
         repository.addressAt(place)
 
-        assertEquals(emptyMap<String, CachedAddress>(), dao.rows)
+        assertEquals(setOf("51.2302,4.4161", "51.2302,4.4161@18"), dao.rows.keys)
     }
 
     @Test
@@ -189,8 +205,8 @@ class CachedAddressRepositoryTest {
     }
 
     @Test
-    fun locationKey_roundsToThreeDecimals() {
-        assertEquals("51.230,4.416", CachedAddressRepository.locationKey(place))
+    fun locationKey_roundsToFourDecimals() {
+        assertEquals("51.2302,4.4161", CachedAddressRepository.locationKey(place))
     }
 
     // --- from an address to a position (the pin of the shop)

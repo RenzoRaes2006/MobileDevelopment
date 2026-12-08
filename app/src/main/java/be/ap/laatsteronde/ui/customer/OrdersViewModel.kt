@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 /** "Bestellingen" (K10): the orders that still have to be picked up and the older ones. */
 data class OrdersUiState(
@@ -38,6 +40,13 @@ data class OrdersUiState(
 fun isActive(order: CachedReservation, today: String, currentTime: String): Boolean =
     order.status == CachedReservation.RESERVED &&
         (order.pickupDate > today || (order.pickupDate == today && order.pickupTo > currentTime))
+
+/** "2026-11-25" as "wo 25 nov"; text that is not a date stays as it is. */
+fun formatOrderDate(date: String): String {
+    val parsed = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(date) }.getOrNull() ?: return date
+    // Some Android versions write a dot behind the short names ("wo 25 nov.").
+    return SimpleDateFormat("EEE d MMM", Locale("nl", "BE")).format(parsed).replace(".", "")
+}
 
 /**
  * Shows the orders saved on the phone; the listener on Firestore only keeps that copy up to date.
