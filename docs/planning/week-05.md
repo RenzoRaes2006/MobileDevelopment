@@ -3,7 +3,12 @@
 Doel: de klant kan een pakket reserveren en krijgt een ophaalcode; de handelaar ziet de reservaties. Rond 16/12 moeten alle Must's af zijn.
 
 ## Wat is af
-- [ ] ...
+- Gebouwd op 8/12 (branch `feature-K8-reserveren`, lokaal; build, lint en 239 unit tests groen; **nog niet getest op de emulator**, de nieuwe security rules moeten eerst gepubliceerd worden):
+  - K8: aantal kiezen en "Reserveer" op het pakketdetail; reservatie en lager aantal in één Firestore-transactie
+  - K9: ophaalticket met code van 6 tekens
+  - K10: "Bestellingen" (actief en vroeger) uit Room, ook offline
+  - H5: "x van y gereserveerd" bij "Vandaag" en de ophaalcodes per pakket, realtime (zonder klantnamen)
+- K5 (opmerking van de lector over `snapshots()`): al gebouwd op 1/12; met reserveren is nu ook te tonen dat het laatste pakket bij anderen verdwijnt
 
 ## Problemen / niet gelukt
 - ...
