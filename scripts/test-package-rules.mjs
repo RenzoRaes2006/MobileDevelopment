@@ -201,9 +201,12 @@ try {
   check('customer reserves 1 of 2', await reserve(customer.token, firstId, 1), true);
   check('an old reservation cannot be used again', await commit(customer.token, [lowerWrite(firstId, 0)]), false);
   check('customer cannot change another field', await commit(customer.token, [patchWrite(bagId, { title: str('Gratis') })]), false);
+  // Hidden while one is still left, so only "hidden" can be the reason of the refusal.
+  await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: false } })]);
+  check('a hidden package cannot be reserved', await reserve(customer.token, newReservationId(), 0), false);
+  await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: true } })]);
   check('customer reserves the last one', await reserve(customer.token, newReservationId(), 0), true);
   check('owner can switch a sold-out package off', await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: false } })]), true);
-  check('a hidden package cannot be reserved', await reserve(customer.token, newReservationId(), -1), false);
 
   const readReservation = async (token) =>
     (await fetch(`${FIRESTORE}/reservations/${firstId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).status;

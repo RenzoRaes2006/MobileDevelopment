@@ -11,16 +11,13 @@ import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.FirebaseReservationRepository
 import be.ap.laatsteronde.data.ReservationRepository
 import be.ap.laatsteronde.data.local.AppDatabase
-import be.ap.laatsteronde.ui.merchant.SAVE_TIMEOUT_MILLIS
 import be.ap.laatsteronde.ui.merchant.shopErrorMessageFor
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeout
 
 /**
  * Choosing a number and reserving on the package detail (K8). [reservedId] is set after success,
@@ -52,16 +49,13 @@ class ReserveViewModel(private val repository: ReservationRepository) : ViewMode
         _uiState.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
             try {
-                val id = withTimeout(SAVE_TIMEOUT_MILLIS) {
-                    repository.reserve(offer.pack.id, quantity, shop.name, address)
-                }
+                // No time limit: that would stop waiting but not the transaction, and a second tap would
+                // reserve twice. Without internet a transaction fails by itself.
+                val id = repository.reserve(offer.pack.id, quantity, shop.name, address)
                 _uiState.update {
                     if (id == null) it.copy(isSaving = false, errorMessage = R.string.error_reserve_not_enough)
                     else it.copy(isSaving = false, reservedId = id)
                 }
-            } catch (e: TimeoutCancellationException) {
-                // Must come before CancellationException, which this one is a kind of.
-                _uiState.update { it.copy(isSaving = false, errorMessage = R.string.error_no_internet) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
