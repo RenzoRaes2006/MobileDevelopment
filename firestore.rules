@@ -87,7 +87,8 @@ service cloud.firestore {
     function isValidPackage(data) {
       return data.keys().hasOnly(['ownerId', 'shopId', 'title', 'description', 'priceCents',
                                   'originalPriceCents', 'quantity', 'pickupDate', 'pickupFrom',
-                                  'pickupTo', 'visible', 'createdAt', 'photoBase64'])
+                                  'pickupTo', 'visible', 'createdAt', 'photoBase64',
+                                  'lastReservationId'])
              && (!('photoBase64' in data)
                  || (data.photoBase64 is string
                      && data.photoBase64.size() > 0
@@ -103,7 +104,7 @@ service cloud.firestore {
              && data.priceCents < data.originalPriceCents
              && data.originalPriceCents <= 100000
              && data.quantity is int
-             && data.quantity >= 1
+             && data.quantity >= 0
              && data.quantity <= 999
              && data.pickupDate is string
              && data.pickupDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
@@ -113,6 +114,27 @@ service cloud.firestore {
              && data.pickupTo.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
              && data.pickupFrom < data.pickupTo
              && data.visible is bool;
+    }
+
+    // Helper: the place of a reservation.
+    function reservationPath(id) {
+      return /databases/$(database)/documents/reservations/$(id);
+    }
+
+    // Helper: true when a customer lowers a package together with exactly one NEW reservation of theirs.
+    // A reservation and the lower number are written in one transaction. exists() looks at the database
+    // BEFORE that transaction, existsAfter() and getAfter() at the database as it would be AFTER it.
+    // So: the reservation did not exist yet (an old one cannot be used twice), it exists afterwards,
+    // it is for this package and this customer, and the number goes down by exactly what it reserves.
+    function isReservingFrom(packageId) {
+      let id = request.resource.data.lastReservationId;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity', 'lastReservationId'])
+             && !exists(reservationPath(id))
+             && existsAfter(reservationPath(id))
+             && getAfter(reservationPath(id)).data.customerId == request.auth.uid
+             && getAfter(reservationPath(id)).data.bagId == packageId
+             && request.resource.data.quantity == resource.data.quantity - getAfter(reservationPath(id)).data.quantity
+             && request.resource.data.quantity >= 0;
     }
 
     // Packages: one document per package, with the uid of the merchant as ownerId (and shopId,
@@ -128,6 +150,7 @@ service cloud.firestore {
                     && request.resource.data.ownerId == request.auth.uid
                     && request.resource.data.shopId == request.auth.uid
                     && request.resource.data.createdAt == request.time
+                    && request.resource.data.quantity >= 1
                     && isValidPackage(request.resource.data);
 
       // Only the owner can change a package, and not who owns it or when it was made.
@@ -139,6 +162,51 @@ service cloud.firestore {
                     && isValidPackage(request.resource.data);
 
       allow delete: if isMerchant() && resource.data.ownerId == request.auth.uid;
+
+      // A customer may only lower the number, and only by reserving (K8).
+      allow update: if isCustomer() && isReservingFrom(packageId);
+    }
+
+    // Reservations (K8): made by a customer, in the same transaction that lowers the package.
+    match /reservations/{reservationId} {
+      // Only the customer who made it and the shop it is for. Pick-up codes are secret.
+      allow read: if isSignedIn()
+                  && (resource.data.customerId == request.auth.uid || resource.data.storeId == request.auth.uid);
+
+      // The mirror image of isReservingFrom: no reservation without the package going down with it.
+      // The copied fields must be the real ones of the package and the shop.
+      allow create: if isCustomer() && isValidReservation(reservationId, request.resource.data);
+
+      // Cancelling (K11) and "collected" (H6) come later; until then nobody changes a reservation.
+      allow update, delete: if false;
+    }
+
+    function isValidReservation(reservationId, data) {
+      let packagePath = /databases/$(database)/documents/packages/$(data.bagId);
+      let before = get(packagePath).data;
+      let after = getAfter(packagePath).data;
+      return data.keys().hasOnly(['customerId', 'storeId', 'bagId', 'bagTitle', 'storeName', 'storeAddress',
+                                  'quantity', 'priceCents', 'pickupCode', 'pickupDate', 'pickupFrom',
+                                  'pickupTo', 'status', 'createdAt'])
+             && data.customerId == request.auth.uid
+             && data.status == 'reserved'
+             && data.createdAt == request.time
+             && data.quantity is int
+             && data.quantity >= 1
+             && data.pickupCode is string
+             && data.pickupCode.matches('^[A-Z0-9]{6}$')
+             && before.visible == true
+             && data.storeId == before.shopId
+             && data.bagTitle == before.title
+             && data.priceCents == before.priceCents
+             && data.pickupDate == before.pickupDate
+             && data.pickupFrom == before.pickupFrom
+             && data.pickupTo == before.pickupTo
+             && data.storeName == get(/databases/$(database)/documents/shops/$(data.storeId)).data.name
+             && data.storeAddress is string
+             && data.storeAddress.size() <= 200
+             && after.quantity == before.quantity - data.quantity
+             && after.lastReservationId == reservationId;
     }
 
     // Everything else is denied by default (no other match blocks grant access).

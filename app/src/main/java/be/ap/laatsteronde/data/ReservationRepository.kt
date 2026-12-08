@@ -1,0 +1,153 @@
+package be.ap.laatsteronde.data
+
+import be.ap.laatsteronde.data.local.CachedReservation
+import be.ap.laatsteronde.data.local.ReservationDao
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.snapshots
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+
+/** What the ViewModels need from the reservations. An interface, so a unit test can use a fake. */
+interface ReservationRepository {
+    /**
+     * Reserves [quantity] of a package for the signed-in customer (K8). Returns the id of the reservation,
+     * or null when the package has not that many left or is offline. Throws the Firebase exception when it fails.
+     */
+    suspend fun reserve(packageId: String, quantity: Int, storeName: String, storeAddress: String): String?
+
+    /** The orders of the signed-in customer as saved on this phone (K10). Works without internet. */
+    fun myOrders(): Flow<List<CachedReservation>>
+
+    /**
+     * Listens to the reservations of the signed-in customer and saves them on the phone. Gives true while
+     * Firestore can only answer from its own cache (no connection), false once the server answered.
+     */
+    fun syncMyOrders(): Flow<Boolean>
+
+    /** The reservations at the shop of the signed-in merchant with a pick-up on [date]. Realtime (H5). */
+    fun shopReservationsOn(date: String): Flow<List<CachedReservation>>
+}
+
+/** All Firebase and Room code for reservations lives here. */
+class FirebaseReservationRepository(
+    private val dao: ReservationDao,
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+) : ReservationRepository {
+
+    private fun signedInUid(): String =
+        auth.currentUser?.uid ?: error("Nobody is signed in")
+
+    override suspend fun reserve(packageId: String, quantity: Int, storeName: String, storeAddress: String): String? {
+        val customerId = signedInUid()
+        val packageReference = firestore.collection(PACKAGES).document(packageId)
+        // The id is made first: the package points to it, so the rules can check that both writes belong together.
+        val reservationReference = firestore.collection(RESERVATIONS).document()
+
+        // A transaction: when two customers reserve the last package at the same time, Firestore runs one of
+        // them again with the new number, and that one sees that nothing is left.
+        val reservation = firestore.runTransaction { transaction ->
+            val pack = transaction.get(packageReference)
+            val left = pack.getLong("quantity") ?: 0
+            if (pack.getBoolean("visible") != true || left < quantity) return@runTransaction null
+
+            val reservation = CachedReservation(
+                id = reservationReference.id,
+                customerId = customerId,
+                storeId = pack.getString("shopId").orEmpty(),
+                bagId = packageId,
+                bagTitle = pack.getString("title").orEmpty(),
+                storeName = storeName,
+                storeAddress = storeAddress,
+                quantity = quantity,
+                priceCents = pack.getLong("priceCents")?.toInt() ?: 0,
+                pickupCode = newPickupCode(),
+                pickupDate = pack.getString("pickupDate").orEmpty(),
+                pickupFrom = pack.getString("pickupFrom").orEmpty(),
+                pickupTo = pack.getString("pickupTo").orEmpty(),
+                status = CachedReservation.RESERVED
+            )
+            transaction.set(reservationReference, reservation.toFirestore())
+            transaction.update(
+                packageReference,
+                mapOf("quantity" to left - quantity, "lastReservationId" to reservation.id)
+            )
+            reservation
+        }.await() ?: return null
+
+        // Save it on the phone at once, so the ticket is there before the listener answers.
+        dao.save(listOf(reservation))
+        return reservation.id
+    }
+
+    override fun myOrders(): Flow<List<CachedReservation>> = dao.ordersOf(signedInUid())
+
+    override fun syncMyOrders(): Flow<Boolean> {
+        val uid = signedInUid()
+        return firestore.collection(RESERVATIONS)
+            .whereEqualTo("customerId", uid)
+            // INCLUDE: also tell when only the source changes from "cache" to "server".
+            .snapshots(MetadataChanges.INCLUDE)
+            .map { snapshot ->
+                val fromCache = snapshot.metadata.isFromCache
+                // The cache of Firestore can be empty or incomplete without internet:
+                // only an answer of the server may replace what is saved on the phone.
+                if (!fromCache) dao.replaceOf(uid, snapshot.documents.mapNotNull { it.toReservation() })
+                fromCache
+            }
+    }
+
+    override fun shopReservationsOn(date: String): Flow<List<CachedReservation>> =
+        firestore.collection(RESERVATIONS)
+            .whereEqualTo("storeId", signedInUid())
+            .whereEqualTo("pickupDate", date)
+            .snapshots()
+            .map { snapshot -> snapshot.documents.mapNotNull { it.toReservation() } }
+
+    private fun CachedReservation.toFirestore(): Map<String, Any> = mapOf(
+        "customerId" to customerId,
+        "storeId" to storeId,
+        "bagId" to bagId,
+        "bagTitle" to bagTitle,
+        "storeName" to storeName,
+        "storeAddress" to storeAddress,
+        "quantity" to quantity,
+        "priceCents" to priceCents,
+        "pickupCode" to pickupCode,
+        "pickupDate" to pickupDate,
+        "pickupFrom" to pickupFrom,
+        "pickupTo" to pickupTo,
+        "status" to status,
+        "createdAt" to FieldValue.serverTimestamp()
+    )
+
+    /** A document that is not complete counts as "no reservation" instead of crashing the list. */
+    private fun DocumentSnapshot.toReservation(): CachedReservation? {
+        return CachedReservation(
+            id = id,
+            customerId = getString("customerId") ?: return null,
+            storeId = getString("storeId") ?: return null,
+            bagId = getString("bagId") ?: return null,
+            bagTitle = getString("bagTitle") ?: return null,
+            storeName = getString("storeName") ?: return null,
+            storeAddress = getString("storeAddress").orEmpty(),
+            quantity = getLong("quantity")?.toInt() ?: return null,
+            priceCents = getLong("priceCents")?.toInt() ?: return null,
+            pickupCode = getString("pickupCode") ?: return null,
+            pickupDate = getString("pickupDate") ?: return null,
+            pickupFrom = getString("pickupFrom") ?: return null,
+            pickupTo = getString("pickupTo") ?: return null,
+            status = getString("status") ?: return null
+        )
+    }
+
+    private companion object {
+        const val PACKAGES = "packages"
+        const val RESERVATIONS = "reservations"
+    }
+}

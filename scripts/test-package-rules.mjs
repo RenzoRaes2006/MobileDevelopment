@@ -165,6 +165,55 @@ try {
   check('owner cannot give the package to somebody else', await commit(merchant.token, [patchWrite(mainId, { ownerId: str(STRANGER_UID) })]), false);
   check('owner cannot make the price higher than the original', await commit(merchant.token, [patchWrite(mainId, { priceCents: int(5000) })]), false);
 
+  console.log('--- reservations (K8, H5)');
+  // Reservations cannot be deleted, so the few that succeed here stay in the project (dated in the past).
+  const shopResponse = await fetch(`${FIRESTORE}/shops/${merchant.uid}`, { headers: { Authorization: `Bearer ${merchant.token}` } });
+  const shopName = (await shopResponse.json()).fields.name.stringValue;
+  const bagId = newId();
+  await commit(merchant.token, [createWrite(bagId, validFields(merchant.uid, { title: str('Regeltest'), quantity: int(2) }))]);
+
+  const newReservationId = () => `ruletest-${randomUUID()}`;
+  const reservationWrite = (id, overrides = {}) => ({
+    update: {
+      name: `${DOCS}/reservations/${id}`,
+      fields: {
+        customerId: str(customer.uid), storeId: str(merchant.uid), bagId: str(bagId), bagTitle: str('Regeltest'),
+        storeName: str(shopName), storeAddress: str('Teststraat 1'), quantity: int(1), priceCents: int(400),
+        pickupCode: str('ABC234'), pickupDate: str('2026-11-25'), pickupFrom: str('18:00'), pickupTo: str('19:30'),
+        status: str('reserved'), ...overrides
+      }
+    },
+    updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+    currentDocument: { exists: false }
+  });
+  const lowerWrite = (reservationId, quantity) => patchWrite(bagId, { quantity: int(quantity), lastReservationId: str(reservationId) });
+  const reserve = (token, id, quantityLeft, overrides) => commit(token, [reservationWrite(id, overrides), lowerWrite(id, quantityLeft)]);
+
+  check('lowering without a reservation is refused', await commit(customer.token, [lowerWrite(newReservationId(), 1)]), false);
+  check('a reservation without lowering is refused', await commit(customer.token, [reservationWrite(newReservationId())]), false);
+  check('reserving more than is left is refused', await reserve(customer.token, newReservationId(), -1, { quantity: int(3) }), false);
+  check('reserving 0 is refused', await reserve(customer.token, newReservationId(), 2, { quantity: int(0) }), false);
+  check('lowering more than reserved is refused', await reserve(customer.token, newReservationId(), 0), false);
+  check('a reservation for another customer is refused', await reserve(customer.token, newReservationId(), 1, { customerId: str(STRANGER_UID) }), false);
+  check('a wrong price copy is refused', await reserve(customer.token, newReservationId(), 1, { priceCents: int(1) }), false);
+  check('a merchant cannot reserve', await reserve(merchant.token, newReservationId(), 1, { customerId: str(merchant.uid) }), false);
+  const firstId = newReservationId();
+  check('customer reserves 1 of 2', await reserve(customer.token, firstId, 1), true);
+  check('an old reservation cannot be used again', await commit(customer.token, [lowerWrite(firstId, 0)]), false);
+  check('customer cannot change another field', await commit(customer.token, [patchWrite(bagId, { title: str('Gratis') })]), false);
+  check('customer reserves the last one', await reserve(customer.token, newReservationId(), 0), true);
+  check('owner can switch a sold-out package off', await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: false } })]), true);
+  check('a hidden package cannot be reserved', await reserve(customer.token, newReservationId(), -1), false);
+
+  const readReservation = async (token) =>
+    (await fetch(`${FIRESTORE}/reservations/${firstId}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })).status;
+  check('customer reads their own reservation', await readReservation(customer.token), true);
+  check('the shop reads the reservation', await readReservation(merchant.token), true);
+  check('nobody signed in cannot read a reservation', await readReservation(null), false);
+  if (other) check('another merchant cannot read a reservation', await readReservation(other.token), false);
+  check('nobody can delete a reservation',
+    await commit(customer.token, [{ delete: `${DOCS}/reservations/${firstId}` }]), false);
+
   console.log('--- delete');
   check('customer cannot delete a package', await commit(customer.token, [deleteWrite(mainId)]), false);
   if (other) check('other merchant cannot delete a package', await commit(other.token, [deleteWrite(mainId)]), false);
