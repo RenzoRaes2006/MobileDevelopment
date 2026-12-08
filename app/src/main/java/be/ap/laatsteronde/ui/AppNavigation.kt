@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -21,9 +22,14 @@ import be.ap.laatsteronde.ui.auth.LoginScreen
 import be.ap.laatsteronde.ui.auth.RegisterScreen
 import be.ap.laatsteronde.ui.customer.CustomerHomeScreen
 import be.ap.laatsteronde.ui.customer.CustomerPackagesViewModel
+import be.ap.laatsteronde.ui.customer.OrdersViewModel
 import be.ap.laatsteronde.ui.customer.PackageDetailScreen
+import be.ap.laatsteronde.ui.customer.ReserveViewModel
+import be.ap.laatsteronde.ui.customer.TicketScreen
 import be.ap.laatsteronde.ui.merchant.MerchantHomeScreen
 import be.ap.laatsteronde.ui.merchant.NewPackageScreen
+import be.ap.laatsteronde.ui.merchant.PackageReservationsScreen
+import be.ap.laatsteronde.ui.merchant.TodayViewModel
 
 /** Route names of all screens. */
 object Routes {
@@ -34,6 +40,12 @@ object Routes {
     const val MERCHANT_HOME = "merchant_home"
     const val NEW_PACKAGE = "new_package"
     const val PACKAGE_DETAIL = "package_detail/{packageId}"
+
+    const val TICKET = "ticket/{reservationId}"
+    const val PACKAGE_RESERVATIONS = "package_reservations/{packageId}"
+
+    fun ticket(reservationId: String) = "ticket/$reservationId"
+    fun packageReservations(packageId: String) = "package_reservations/$packageId"
 
     /** The route of the detail of one package, with its id filled in. */
     fun packageDetail(packageId: String) = "package_detail/$packageId"
@@ -84,8 +96,12 @@ fun AppNavigation(
                 onBack = { navController.popBackStack() }
             )
         }
-        composable(Routes.CUSTOMER_HOME) {
+        composable(Routes.CUSTOMER_HOME) { entry ->
+            // The ticket screen leaves a note here when the customer wants to see the orders.
+            val openOrders by entry.savedStateHandle.getStateFlow(OPEN_ORDERS, false).collectAsStateWithLifecycle()
             CustomerHomeScreen(
+                openOrders = openOrders,
+                onOrdersOpened = { entry.savedStateHandle[OPEN_ORDERS] = false },
                 onLogout = { logout(navController, sessionViewModel) },
                 onOpenPackage = { packageId -> navController.navigate(Routes.packageDetail(packageId)) }
             )
@@ -105,13 +121,50 @@ fun AppNavigation(
             PackageDetailScreen(
                 packageId = packageId,
                 viewModel = packagesViewModel,
+                reserveViewModel = viewModel(factory = ReserveViewModel.factory(LocalContext.current)),
+                // The detail leaves the back stack: "back" on the ticket goes to the list.
+                onReserved = { navController.navigateAndClear(Routes.ticket(it), from = Routes.PACKAGE_DETAIL) },
                 onBack = { navController.popBackStack() }
+            )
+        }
+        composable(
+            route = Routes.TICKET,
+            arguments = listOf(navArgument("reservationId") { type = NavType.StringType })
+        ) { entry ->
+            val homeEntry = remember(entry) { navController.getBackStackEntry(Routes.CUSTOMER_HOME) }
+            TicketScreen(
+                reservationId = entry.arguments?.getString("reservationId").orEmpty(),
+                viewModel = viewModel(
+                    viewModelStoreOwner = homeEntry,
+                    factory = OrdersViewModel.factory(LocalContext.current)
+                ),
+                onShowOrders = {
+                    homeEntry.savedStateHandle[OPEN_ORDERS] = true
+                    navController.popBackStack()
+                },
+                onKeepLooking = { navController.popBackStack() }
             )
         }
         composable(Routes.MERCHANT_HOME) {
             MerchantHomeScreen(
                 onNewPackage = { navController.navigate(Routes.NEW_PACKAGE) },
+                onOpenReservations = { navController.navigate(Routes.packageReservations(it)) },
                 onLogout = { logout(navController, sessionViewModel) }
+            )
+        }
+        composable(
+            route = Routes.PACKAGE_RESERVATIONS,
+            arguments = listOf(navArgument("packageId") { type = NavType.StringType })
+        ) { entry ->
+            // Same ViewModel as "Vandaag": it already has the packages and the reservations.
+            val homeEntry = remember(entry) { navController.getBackStackEntry(Routes.MERCHANT_HOME) }
+            PackageReservationsScreen(
+                packageId = entry.arguments?.getString("packageId").orEmpty(),
+                viewModel = viewModel(
+                    viewModelStoreOwner = homeEntry,
+                    factory = TodayViewModel.factory(LocalContext.current)
+                ),
+                onBack = { navController.popBackStack() }
             )
         }
         composable(Routes.NEW_PACKAGE) {
@@ -120,6 +173,8 @@ fun AppNavigation(
         }
     }
 }
+
+private const val OPEN_ORDERS = "openOrders"
 
 private fun logout(navController: NavHostController, sessionViewModel: SessionViewModel) {
     sessionViewModel.logout()

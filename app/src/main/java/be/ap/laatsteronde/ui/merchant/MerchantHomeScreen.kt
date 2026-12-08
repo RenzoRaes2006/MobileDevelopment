@@ -37,9 +37,10 @@ private enum class MerchantTab(@StringRes val label: Int, @DrawableRes val icon:
 @Composable
 fun MerchantHomeScreen(
     onNewPackage: () -> Unit,
+    onOpenReservations: (String) -> Unit,
     onLogout: () -> Unit,
     shopViewModel: ShopViewModel = viewModel(factory = ShopViewModel.factory(LocalContext.current)),
-    todayViewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory())
+    todayViewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(LocalContext.current))
 ) {
     val state by shopViewModel.uiState.collectAsStateWithLifecycle()
     // null until the shop is loaded; fixed after that, so saving the first shop does not switch the tab.
@@ -65,6 +66,7 @@ fun MerchantHomeScreen(
                 MerchantTab.TODAY -> TodayScreen(
                     shopName = state.shop?.details?.name,
                     viewModel = todayViewModel,
+                    onOpenReservations = onOpenReservations,
                     onNewPackage = onNewPackage,
                     onLogout = onLogout
                 )

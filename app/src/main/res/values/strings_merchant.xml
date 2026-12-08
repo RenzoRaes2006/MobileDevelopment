@@ -98,4 +98,11 @@
     <string name="error_package_load_failed">Je pakketten laden is mislukt. Probeer het opnieuw.</string>
     <string name="error_package_visibility_failed">De zichtbaarheid wijzigen is mislukt. Probeer het opnieuw.</string>
     <string name="today_retry">Opnieuw proberen</string>
+
+    <!-- Reservations at the shop (H5) -->
+    <string name="today_reserved">%1$d van %2$d gereserveerd</string>
+    <string name="today_view_reservations">Bekijk de reservaties van %1$s</string>
+    <string name="reservations_header">%1$s · %2$s</string>
+    <string name="reservations_title">Reservaties</string>
+    <string name="reservations_empty">Nog geen reservaties voor dit pakket.</string>
 </resources>

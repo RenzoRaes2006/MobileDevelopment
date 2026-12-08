@@ -1,6 +1,9 @@
 package be.ap.laatsteronde.ui.merchant
 
 import be.ap.laatsteronde.R
+import be.ap.laatsteronde.data.FakeReservationRepository
+import be.ap.laatsteronde.data.local.CachedReservation
+import be.ap.laatsteronde.data.reservation
 import be.ap.laatsteronde.data.FoodPackage
 import be.ap.laatsteronde.data.PackageDetails
 import be.ap.laatsteronde.data.PackageRepository
@@ -87,7 +90,38 @@ class TodayViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = TodayViewModel(packages, today = { "2026-11-25" })
+    private val reservations = FakeReservationRepository()
+
+    private fun viewModel() = TodayViewModel(packages, reservations, today = { "2026-11-25" })
+
+    @Test
+    fun reservedCount_addsTheQuantities_ofThisPackageOnly() {
+        packages.packages = listOf(bread, cake)
+        reservations.shopReservations.value = listOf(
+            reservation("a", bagId = "1", quantity = 2),
+            reservation("b", bagId = "1", quantity = 1),
+            reservation("c", bagId = "1", status = CachedReservation.CANCELLED),
+            reservation("d", bagId = "2")
+        )
+        val viewModel = viewModel()
+
+        viewModel.startListening()
+
+        assertEquals(3, viewModel.uiState.value.reservedCount("1"))
+        assertEquals(1, viewModel.uiState.value.reservedCount("2"))
+    }
+
+    @Test
+    fun aNewReservation_showsUpWithoutReadingAgain() {
+        packages.packages = listOf(bread)
+        val viewModel = viewModel()
+        viewModel.startListening()
+
+        reservations.shopReservations.value = listOf(reservation("a", bagId = "1"))
+
+        assertEquals(1, viewModel.uiState.value.reservedCount("1"))
+        assertEquals(1, packages.askedDates.size)
+    }
 
     @Test
     fun beforeTheFirstList_itIsLoading() {

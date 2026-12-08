@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,15 +55,25 @@ import be.ap.laatsteronde.ui.theme.OSMTheme
  * The detail of one package (K7, Figma "6 - Pakketdetail"). It uses the same realtime list as Ontdekken
  * and the map ([CustomerPackagesViewModel]), so it needs no extra read: when the package is sold out, taken
  * offline or its pick-up window ends while the customer looks at it, the screen says it is no longer available.
- * Reserving (the number, the button "Reserveer") and the heart come later, with K8 and K12.
+ * At the bottom the customer chooses a number and reserves (K8). The heart comes later, with K12.
  */
 @Composable
 fun PackageDetailScreen(
     packageId: String,
     viewModel: CustomerPackagesViewModel,
+    reserveViewModel: ReserveViewModel,
+    onReserved: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val reserveState by reserveViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(reserveState.reservedId) {
+        reserveState.reservedId?.let {
+            reserveViewModel.onTicketShown()
+            onReserved(it)
+        }
+    }
 
     // Make sure the list is listening (for example after the app was killed in the background). This screen
     // does not stop it: Ontdekken starts and stops it, and stopping here as well could stop it for Ontdekken
@@ -72,12 +83,25 @@ fun PackageDetailScreen(
         onPauseOrDispose { }
     }
 
-    PackageDetailContent(
-        offer = state.offerWithId(packageId),
-        isLoading = state.isLoading,
-        errorMessage = state.errorMessage,
-        onBack = onBack
-    )
+    val offer = state.offerWithId(packageId)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f)) {
+            PackageDetailContent(
+                offer = offer,
+                isLoading = state.isLoading,
+                errorMessage = state.errorMessage,
+                onBack = onBack
+            )
+        }
+        if (offer != null) {
+            ReserveBar(
+                offer = offer,
+                state = reserveState,
+                onQuantityChange = { reserveViewModel.onQuantityChange(it, offer.pack.details.quantity) },
+                onReserve = { reserveViewModel.onReserve(offer) }
+            )
+        }
+    }
 }
 
 /** The stateless part of the screen: [offer] is null while loading or when the package is no longer available. */

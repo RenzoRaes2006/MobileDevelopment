@@ -1,5 +1,6 @@
 package be.ap.laatsteronde.ui.merchant
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -8,14 +9,19 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.FirebasePackageRepository
+import be.ap.laatsteronde.data.FirebaseReservationRepository
 import be.ap.laatsteronde.data.FoodPackage
 import be.ap.laatsteronde.data.PackageRepository
+import be.ap.laatsteronde.data.ReservationRepository
+import be.ap.laatsteronde.data.local.AppDatabase
+import be.ap.laatsteronde.data.local.CachedReservation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -27,10 +33,18 @@ import kotlinx.coroutines.withTimeout
 data class TodayUiState(
     val isLoading: Boolean = true,
     val packages: List<FoodPackage> = emptyList(),
+    val reservations: List<CachedReservation> = emptyList(),
     @StringRes val errorMessage: Int? = null
 ) {
     /** The latest end of a pick-up window of today ("sluit om 19:30"), or null without packages. */
     val closingTime: String? get() = packages.maxOfOrNull { it.details.pickupTo }
+
+    /** The reservations of one package that are not cancelled (H5). */
+    fun reservationsOf(packageId: String): List<CachedReservation> =
+        reservations.filter { it.bagId == packageId && it.status != CachedReservation.CANCELLED }
+
+    /** How many items of a package are reserved: one reservation can be for more than one. */
+    fun reservedCount(packageId: String): Int = reservationsOf(packageId).sumOf { it.quantity }
 }
 
 /**
@@ -39,6 +53,7 @@ data class TodayUiState(
  */
 class TodayViewModel(
     private val packageRepository: PackageRepository,
+    private val reservationRepository: ReservationRepository,
     private val today: () -> String = ::todayAsText
 ) : ViewModel() {
 
@@ -60,9 +75,16 @@ class TodayViewModel(
         listeningDate = date
         listenJob = viewModelScope.launch {
             try {
-                packageRepository.myPackagesOn(date).collect { packages ->
-                    _uiState.update { it.copy(isLoading = false, packages = packages, errorMessage = null) }
-                }
+                // combine gives a new pair every time one of the two lists changes.
+                combine(
+                    packageRepository.myPackagesOn(date),
+                    reservationRepository.shopReservationsOn(date)
+                ) { packages, reservations -> packages to reservations }
+                    .collect { (packages, reservations) ->
+                        _uiState.update {
+                            it.copy(isLoading = false, packages = packages, reservations = reservations, errorMessage = null)
+                        }
+                    }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -114,8 +136,13 @@ class TodayViewModel(
 
     companion object {
         /** Builds the ViewModel with Firestore. */
-        fun factory(): ViewModelProvider.Factory = viewModelFactory {
-            initializer { TodayViewModel(FirebasePackageRepository()) }
+        fun factory(context: Context): ViewModelProvider.Factory {
+            val database = AppDatabase.get(context)
+            return viewModelFactory {
+                initializer {
+                    TodayViewModel(FirebasePackageRepository(), FirebaseReservationRepository(database.reservationDao()))
+                }
+            }
         }
     }
 }

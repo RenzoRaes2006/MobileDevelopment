@@ -62,6 +62,41 @@
     <string name="package_detail_back_to_list">Terug naar de pakketten</string>
     <string name="package_detail_open">Bekijk</string>
     <string name="package_detail_open_description">Bekijk %1$s</string>
-    <string name="customer_orders_placeholder">Hier komen straks je bestellingen.</string>
     <string name="customer_favorites_placeholder">Hier komen straks je favoriete winkels.</string>
+
+    <!-- Reserving and orders (K8, K9, K10, H5) -->
+    <string name="reserve_button">Reserveer</string>
+    <string name="reserve_total_label">Totaal, betalen in de winkel</string>
+    <string name="reserve_less">Eén minder</string>
+    <string name="reserve_more">Eén meer</string>
+    <string name="reserve_quantity_description">Aantal: %1$d</string>
+    <string name="error_reserve_not_enough">Er is niet meer genoeg over. Kies een kleiner aantal.</string>
+    <string name="error_reserve_failed">Reserveren is mislukt. Probeer het opnieuw.</string>
+    <string name="error_orders_load_failed">Je bestellingen konden niet bijgewerkt worden.</string>
+    <string name="ticket_title">Gereserveerd!</string>
+    <string name="ticket_explanation">Dit is je ophaalticket. Toon het aan de toog en betaal in de winkel.</string>
+    <string name="ticket_pickup">Ophalen</string>
+    <string name="ticket_quantity">Aantal</string>
+    <string name="ticket_to_pay">Te betalen</string>
+    <string name="ticket_code">OPHAALCODE</string>
+    <string name="ticket_code_description">Ophaalcode %1$s</string>
+    <string name="ticket_opens_in_minutes">Ophalen kan over %1$d min</string>
+    <string name="ticket_opens_in_hours">Ophalen kan over %1$d u %2$02d min</string>
+    <string name="ticket_open_now">Je kan nu ophalen, tot %1$s</string>
+    <string name="ticket_over">Het ophaalvenster is voorbij</string>
+    <string name="ticket_to_orders">Naar mijn bestellingen</string>
+    <string name="ticket_keep_looking">Verder zoeken</string>
+    <string name="orders_kicker">Jouw ophaaltickets</string>
+    <string name="orders_offline">Offline – dit zijn je bewaarde bestellingen</string>
+    <string name="orders_active">Actief</string>
+    <string name="orders_past">Vroeger</string>
+    <string name="orders_empty">Je hebt nog niets gereserveerd.</string>
+    <string name="orders_shop_line">%1$s · %2$s</string>
+    <string name="order_status_reserved">Gereserveerd</string>
+    <string name="order_status_collected">Opgehaald</string>
+    <string name="order_status_cancelled">Geannuleerd</string>
+    <plurals name="package_count">
+        <item quantity="one">%1$d pakket</item>
+        <item quantity="other">%1$d pakketten</item>
+    </plurals>
 </resources>

@@ -57,6 +57,9 @@ private enum class CustomerTab(@StringRes val label: Int, @DrawableRes val icon:
 fun CustomerHomeScreen(
     onLogout: () -> Unit,
     onOpenPackage: (String) -> Unit,
+    openOrders: Boolean = false,
+    onOrdersOpened: () -> Unit = {},
+    ordersViewModel: OrdersViewModel = viewModel(factory = OrdersViewModel.factory(LocalContext.current)),
     locationViewModel: LocationViewModel = viewModel(
         factory = LocationViewModel.factory(LocalContext.current)
     ),
@@ -69,6 +72,14 @@ fun CustomerHomeScreen(
     val locationState by locationViewModel.uiState.collectAsStateWithLifecycle()
     val municipality by discoverViewModel.municipality.collectAsStateWithLifecycle()
     val packagesState by packagesViewModel.uiState.collectAsStateWithLifecycle()
+
+    // "Naar mijn bestellingen" on the ticket.
+    LaunchedEffect(openOrders) {
+        if (openOrders) {
+            selectedTab = CustomerTab.ORDERS
+            onOrdersOpened()
+        }
+    }
 
     // Listen to the packages while the customer looks at the app (K5, realtime); stop in the background.
     LifecycleResumeEffect(packagesViewModel) {
@@ -130,11 +141,7 @@ fun CustomerHomeScreen(
                             }
                         }
                     )
-                    CustomerTab.ORDERS -> PlaceholderScreen(
-                        title = R.string.customer_tab_orders,
-                        text = R.string.customer_orders_placeholder,
-                        onLogout = onLogout
-                    )
+                    CustomerTab.ORDERS -> OrdersScreen(viewModel = ordersViewModel, onLogout = onLogout)
                     CustomerTab.FAVORITES -> PlaceholderScreen(
                         title = R.string.customer_tab_favorites,
                         text = R.string.customer_favorites_placeholder,

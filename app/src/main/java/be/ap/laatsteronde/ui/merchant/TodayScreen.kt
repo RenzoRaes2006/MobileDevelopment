@@ -2,6 +2,7 @@ package be.ap.laatsteronde.ui.merchant
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,14 +46,15 @@ import be.ap.laatsteronde.ui.theme.OSMTheme
 
 /**
  * "Vandaag" of the merchant (Figma "Vandaag"): the shop and the closing time, and the list
- * "Mijn pakketten" of today with the switch "Zichtbaar voor klanten". The green card with the
- * number of picked-up packages comes with the reservations. All logic is in [TodayViewModel].
+ * "Mijn pakketten" of today with the switch "Zichtbaar voor klanten" and the reservations (H5). The green
+ * card with the number of picked-up packages comes with "opgehaald" (H6). All logic is in [TodayViewModel].
  */
 @Composable
 fun TodayScreen(
     shopName: String?,
     viewModel: TodayViewModel,
     onNewPackage: () -> Unit,
+    onOpenReservations: (String) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -69,6 +71,7 @@ fun TodayScreen(
         state = state,
         onNewPackage = onNewPackage,
         onVisibleChange = viewModel::onVisibleChange,
+        onOpenReservations = onOpenReservations,
         onRetry = viewModel::startListening,
         onLogout = onLogout,
         modifier = modifier
@@ -82,6 +85,7 @@ private fun TodayContent(
     state: TodayUiState,
     onNewPackage: () -> Unit,
     onVisibleChange: (String, Boolean) -> Unit,
+    onOpenReservations: (String) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
@@ -167,7 +171,12 @@ private fun TodayContent(
                 else -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         state.packages.forEach { item ->
-                            PackageCard(item = item, onVisibleChange = { onVisibleChange(item.id, it) })
+                            PackageCard(
+                                item = item,
+                                reserved = state.reservedCount(item.id),
+                                onOpenReservations = { onOpenReservations(item.id) },
+                                onVisibleChange = { onVisibleChange(item.id, it) }
+                            )
                         }
                     }
                     // A message about a switch that could not be saved; the list stays visible.
@@ -184,7 +193,12 @@ private fun TodayContent(
  * pick-up window and the price, the number of packages, and the switch "Zichtbaar voor klanten".
  */
 @Composable
-private fun PackageCard(item: FoodPackage, onVisibleChange: (Boolean) -> Unit) {
+private fun PackageCard(
+    item: FoodPackage,
+    reserved: Int,
+    onOpenReservations: () -> Unit,
+    onVisibleChange: (Boolean) -> Unit
+) {
     val shape = RoundedCornerShape(18.dp)
     val details = item.details
     Column(
@@ -195,7 +209,12 @@ private fun PackageCard(item: FoodPackage, onVisibleChange: (Boolean) -> Unit) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
+            modifier = Modifier
+                .clickable(
+                    onClickLabel = stringResource(R.string.today_view_reservations, details.title),
+                    onClick = onOpenReservations
+                )
+                .padding(start = 14.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)
         ) {
             PackagePhoto(
                 photoBase64 = details.photoBase64,
@@ -222,10 +241,15 @@ private fun PackageCard(item: FoodPackage, onVisibleChange: (Boolean) -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp)
                 )
+                Text(
+                    text = stringResource(R.string.today_reserved, reserved, details.quantity + reserved),
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-            // Nothing is reserved yet (reservations come later), so all packages are still there.
+            // Left of the total: reserving lowers the number of the package.
             Text(
-                text = stringResource(R.string.package_quantity, details.quantity, details.quantity),
+                text = stringResource(R.string.package_quantity, details.quantity, details.quantity + reserved),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             )
         }
@@ -260,7 +284,7 @@ private fun TodayContentPreview() {
         TodayContent(
             shopName = "Bakkerij Mertens",
             state = TodayUiState(isLoading = false, packages = previewPackages),
-            onNewPackage = {}, onVisibleChange = { _, _ -> }, onRetry = {}, onLogout = {}
+            onNewPackage = {}, onVisibleChange = { _, _ -> }, onOpenReservations = {}, onRetry = {}, onLogout = {}
         )
     }
 }
