@@ -2,6 +2,8 @@ package be.ap.laatsteronde.data
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.tasks.await
 
 /** The two kinds of users. [firestoreValue] is what we store in users/{uid}.role. */
@@ -85,7 +87,15 @@ class FirebaseUserRepository(
      */
     override suspend fun currentRole(): UserRole? {
         val uid = auth.currentUser?.uid ?: return null
-        val value = firestore.collection("users").document(uid).get().await().getString("role")
+        val document = firestore.collection("users").document(uid)
+        // The role cannot change (the rules forbid it) and the profile was read at login, so the copy on the
+        // phone is good enough and answers at once, also without internet. Only when it is not there, ask the server.
+        val snapshot = try {
+            document.get(Source.CACHE).await()
+        } catch (e: FirebaseFirestoreException) {
+            document.get().await()
+        }
+        val value = snapshot.getString("role")
         return UserRole.entries.firstOrNull { it.firestoreValue == value }
     }
 }
