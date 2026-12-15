@@ -43,6 +43,13 @@ data class TodayUiState(
     fun reservationsOf(packageId: String): List<CachedReservation> =
         reservations.filter { it.bagId == packageId && it.status != CachedReservation.CANCELLED }
 
+    /**
+     * True when the screen may say "Nog geen reservaties": the list was read and there was no error. While it
+     * is loading, or when reading failed, an empty list does not mean that nobody reserved (G3).
+     */
+    fun showsNoReservationsYet(packageId: String): Boolean =
+        !isLoading && errorMessage == null && reservationsOf(packageId).isEmpty()
+
     /** How many items of a package are reserved: one reservation can be for more than one. */
     fun reservedCount(packageId: String): Int = reservationsOf(packageId).sumOf { it.quantity }
 }

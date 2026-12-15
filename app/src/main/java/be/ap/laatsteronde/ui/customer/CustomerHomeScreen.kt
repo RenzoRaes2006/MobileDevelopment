@@ -136,6 +136,7 @@ fun CustomerHomeScreen(
                         location = locationState,
                         municipality = municipality,
                         shops = packagesState.shops,
+                        isLoading = packagesState.isLoading,
                         onOpenPackage = onOpenPackage,
                         onLocationChosen = locationViewModel::onLocationChosen,
                         onLocateClick = {

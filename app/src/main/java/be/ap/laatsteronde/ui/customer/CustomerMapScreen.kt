@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,12 +63,14 @@ import be.ap.laatsteronde.ui.theme.isDarkTheme
  * "Bekijk" per package that opens its detail (K7).
  *
  * Without a position (no permission, or not found) a tap on the map chooses a place.
+ * While the packages are loaded for the first time ([isLoading]) a spinner stands on the map (G3).
  */
 @Composable
 fun CustomerMapScreen(
     location: LocationUiState,
     municipality: MunicipalityState,
     shops: List<ShopOffers>,
+    isLoading: Boolean,
     onOpenPackage: (String) -> Unit,
     onLocationChosen: (Coordinates) -> Unit,
     onLocateClick: () -> Unit,
@@ -104,7 +107,7 @@ fun CustomerMapScreen(
                             LocationStatus.CHOSEN -> R.string.customer_map_sub_chosen
                             LocationStatus.DENIED, LocationStatus.UNAVAILABLE -> R.string.customer_map_sub_default
                             LocationStatus.UNKNOWN, LocationStatus.LOADING -> R.string.customer_map_sub_searching
-                        }
+                        }.let { if (isLoading && it != R.string.customer_map_sub_searching) R.string.customer_map_sub_loading else it }
                     )
                 } else {
                     // As in the Figma: "4 winkels met pakketten".
@@ -161,6 +164,18 @@ fun CustomerMapScreen(
                 onPositionPicked = if (canChoose) onLocationChosen else null,
                 modifier = Modifier.fillMaxSize()
             )
+
+            if (isLoading) {
+                // On a small white disc, so the spinner can be seen on every part of the map.
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 3.dp,
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(28.dp), strokeWidth = 3.dp)
+                }
+            }
 
             selectedShop?.let { shop ->
                 ShopCard(
