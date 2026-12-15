@@ -3,7 +3,11 @@
 Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en de presentatie (6/1).
 
 ## Wat is af
-- (nog in te vullen)
+- G1: opstarten zonder internet logt de gebruiker niet meer uit. De rol komt eerst uit de kopie van het profiel op de telefoon; alleen een ontbrekend of onleesbaar profiel logt nog uit
+- G1: "Ontdekken" zegt "Offline – deze lijst kan verouderd zijn" als de lijst uit de cache komt, en bij een lege lijst offline staat er "Geen internet" in plaats van "geen pakketten". De balk komt na 2 seconden, zodat hij niet flitst bij een gewone start
+- G1: de foutmelding bij "Nieuw pakket" staat nu boven de knop en is altijd volledig zichtbaar. Bij een fout in een veld scrolt het formulier naar de eerste fout
+- G3: laadindicator op de kaart van de klant en bij de reservaties van een pakket. "Nog geen reservaties" staat er pas nadat de lijst gelezen is zonder fout
+- Alles opnieuw getest op de emulator (offline herstarten als klant en handelaar, formulier met fouten, kaart, reservaties) en 262 unit tests slagen
 
 ## Problemen / niet gelukt
 - (nog in te vullen)
@@ -12,11 +16,11 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 
 ### Must (eerst)
 - [ ] K12 favorieten: hartje op het detail en de pakketkaart, lokaal in Room (`FavoriteStore`), eigen tabblad. Met een echte Room-migratie (versie 3 naar 4), zodat favorieten niet gewist worden
-- [ ] G1: "Ontdekken" zegt het als de lijst zonder internet komt
-- [ ] G1: opstarten zonder internet logt de gebruiker niet meer uit
-- [ ] G1: de foutmelding bij "Nieuw pakket" is volledig zichtbaar
+- [x] G1: "Ontdekken" zegt het als de lijst zonder internet komt
+- [x] G1: opstarten zonder internet logt de gebruiker niet meer uit
+- [x] G1: de foutmelding bij "Nieuw pakket" is volledig zichtbaar
 - [ ] G2: alle schermen draaien, ook de nieuwe
-- [ ] G3: laadindicator op de kaart van de klant en bij de reservaties van een pakket
+- [x] G3: laadindicator op de kaart van de klant en bij de reservaties van een pakket
 
 ### Should (daarna)
 - [ ] K11: reservatie annuleren zolang het ophaalvenster niet begonnen is; het pakket komt terug beschikbaar (transactie en security rules)
