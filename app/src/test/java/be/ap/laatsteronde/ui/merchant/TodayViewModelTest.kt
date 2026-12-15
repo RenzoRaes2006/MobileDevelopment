@@ -124,6 +124,47 @@ class TodayViewModelTest {
     }
 
     @Test
+    fun noReservationsYet_isNotSaidWhileLoading() {
+        val viewModel = viewModel()
+
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.uiState.value.showsNoReservationsYet("1"))
+    }
+
+    @Test
+    fun noReservationsYet_isSaidAfterTheListWasReadAndIsEmpty() {
+        packages.packages = listOf(bread)
+        val viewModel = viewModel()
+
+        viewModel.startListening()
+
+        assertTrue(viewModel.uiState.value.showsNoReservationsYet("1"))
+    }
+
+    @Test
+    fun noReservationsYet_isNotSaidWhenThePackageHasReservations() {
+        packages.packages = listOf(bread)
+        reservations.shopReservations.value = listOf(reservation("a", bagId = "1"))
+        val viewModel = viewModel()
+
+        viewModel.startListening()
+
+        assertFalse(viewModel.uiState.value.showsNoReservationsYet("1"))
+        assertTrue("another package has none", viewModel.uiState.value.showsNoReservationsYet("2"))
+    }
+
+    @Test
+    fun noReservationsYet_isNotSaidAfterAReadError_becauseNobodyKnowsThen() {
+        packages.fail(FirebaseNetworkException("offline"))
+        val viewModel = viewModel()
+
+        viewModel.startListening()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.uiState.value.showsNoReservationsYet("1"))
+    }
+
+    @Test
     fun beforeTheFirstList_itIsLoading() {
         val viewModel = viewModel()
 
