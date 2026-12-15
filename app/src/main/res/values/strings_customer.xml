@@ -20,6 +20,7 @@
     <string name="customer_map_sub_chosen">Je gekozen locatie</string>
     <string name="customer_map_sub_default">Standaardlocatie</string>
     <string name="customer_map_sub_searching">Locatie zoeken…</string>
+    <string name="customer_map_sub_loading">Pakketten laden…</string>
 
     <!-- Packages to look at (Figma "4 - Ontdekken" and "5 - Kaart", K3, K4). Only looking: no reserving yet. -->
     <string name="customer_packages_title">Dichtbij jou</string>
