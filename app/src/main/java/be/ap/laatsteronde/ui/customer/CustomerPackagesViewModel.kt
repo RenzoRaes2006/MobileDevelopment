@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
  * filter on distance ([maxKm]) and kind of shop ([category]) (K6): [filteredOffers] is the list "Dichtbij jou"
  * and [lastRound] the row "Laatste ronde" with those filters. The map shows all shops.
  * [isLoading] is only true until the first answer; a new list later replaces the old one at once.
+ * [isOffline] is true when the list comes from the phone because there is no connection (G1): it may be out of date.
  */
 data class CustomerPackagesUiState(
     val isLoading: Boolean = true,
@@ -43,6 +44,7 @@ data class CustomerPackagesUiState(
     val category: ShopCategory? = null,
     val filteredOffers: List<PackageOffer> = emptyList(),
     val lastRound: List<LastRoundOffer> = emptyList(),
+    val isOffline: Boolean = false,
     @StringRes val errorMessage: Int? = null
 ) {
     /** True when no filter is chosen ("Alle"). */
@@ -74,6 +76,7 @@ class CustomerPackagesViewModel(
     private var clockJob: Job? = null
     private var listenJob: Job? = null
     private var listeningDate: String? = null
+    private var offlineJob: Job? = null
 
     /**
      * Starts listening to the packages of today and to the shops (K5, realtime): every change in
@@ -90,11 +93,12 @@ class CustomerPackagesViewModel(
         listenJob = viewModelScope.launch {
             try {
                 // combine gives a new pair every time one of the two lists changes.
-                combine(packageRepository.visiblePackagesOn(date), shopRepository.allShops()) { newPackages, newShops ->
+                combine(packageRepository.visiblePackagesWithSource(date), shopRepository.allShops()) { newPackages, newShops ->
                     newPackages to newShops
                 }.collect { (newPackages, newShops) ->
-                    packages = newPackages
+                    packages = newPackages.packages
                     shops = newShops
+                    onSource(newPackages.fromCache)
                     publish { it.copy(isLoading = false, errorMessage = null) }
                 }
             } catch (e: CancellationException) {
@@ -102,6 +106,22 @@ class CustomerPackagesViewModel(
             } catch (e: Exception) {
                 // The listening stops; an old list stays visible. Only the first time it fails "empty".
                 publish { it.copy(isLoading = false, errorMessage = shopErrorMessageFor(e, R.string.error_customer_packages_load_failed)) }
+            }
+        }
+    }
+
+    /**
+     * Firestore also answers from the phone for a moment when the app starts WITH internet, before the server
+     * answers. So "offline" is only said when the answer from the phone stays for [OFFLINE_GRACE_MILLIS].
+     */
+    private fun onSource(fromCache: Boolean) {
+        if (!fromCache) {
+            offlineJob?.cancel()
+            _uiState.update { it.copy(isOffline = false) }
+        } else if (offlineJob?.isActive != true && !_uiState.value.isOffline) {
+            offlineJob = viewModelScope.launch {
+                delay(OFFLINE_GRACE_MILLIS)
+                _uiState.update { it.copy(isOffline = true) }
             }
         }
     }
@@ -162,6 +182,9 @@ class CustomerPackagesViewModel(
     companion object {
         /** How often the list looks at the clock again: once a minute, as precise as the pick-up times. */
         const val CLOCK_TICK_MILLIS = 60_000L
+
+        /** How long the list may come from the phone before the screen says "offline". */
+        const val OFFLINE_GRACE_MILLIS = 2_000L
 
         /** Builds the ViewModel with Firestore. */
         fun factory(): ViewModelProvider.Factory = viewModelFactory {
