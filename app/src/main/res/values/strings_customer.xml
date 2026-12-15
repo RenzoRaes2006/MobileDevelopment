@@ -25,6 +25,8 @@
     <string name="customer_packages_title">Dichtbij jou</string>
     <string name="customer_packages_sorted">gesorteerd op afstand</string>
     <string name="customer_packages_empty">Er staan vandaag nog geen pakketten online in de buurt. Kom later terug.</string>
+    <string name="customer_packages_offline">Offline – deze lijst kan verouderd zijn</string>
+    <string name="customer_packages_empty_offline">Geen internet. We kunnen niet zien welke pakketten er online staan. Probeer het opnieuw zodra je verbinding hebt.</string>
     <string name="customer_packages_retry">Opnieuw proberen</string>
     <string name="customer_package_shop_line">%1$s · %2$s · %3$s</string>
     <string name="customer_package_window">Vandaag %1$s – %2$s</string>

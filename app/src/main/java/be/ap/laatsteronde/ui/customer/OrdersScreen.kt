@@ -28,10 +28,9 @@ import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.local.CachedReservation
 import be.ap.laatsteronde.ui.auth.FieldError
 import be.ap.laatsteronde.ui.components.DashedDivider
+import be.ap.laatsteronde.ui.components.OfflineBanner
 import be.ap.laatsteronde.ui.theme.CardBorder
-import be.ap.laatsteronde.ui.theme.CarrotLight
 import be.ap.laatsteronde.ui.theme.ForestGreen
-import be.ap.laatsteronde.ui.theme.TextDark
 
 /** "Bestellingen" (K10, Figma "8 - Bestellingen"). Cancelling (K11) comes later. */
 @Composable
@@ -61,15 +60,7 @@ fun OrdersScreen(viewModel: OrdersViewModel, onLogout: () -> Unit) {
         }
 
         if (state.isOffline) {
-            Text(
-                text = stringResource(R.string.orders_offline),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextDark,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(CarrotLight, RoundedCornerShape(12.dp))
-                    .padding(12.dp)
-            )
+            OfflineBanner(text = stringResource(R.string.orders_offline))
         }
         state.errorMessage?.let { FieldError(it) }
 
