@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import be.ap.laatsteronde.data.FirebaseUserRepository
 import be.ap.laatsteronde.data.UserRepository
 import be.ap.laatsteronde.data.UserRole
+import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,9 +36,12 @@ class SessionViewModel(
             repository.currentRole()?.let(::homeRouteFor) ?: signOutToLogin()
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FirebaseFirestoreException) {
+            // Only a profile we may not read is a reason to sign out. Without internet the user stays
+            // signed in: the login screen is shown, and signing in again works as soon as there is a connection.
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) signOutToLogin() else Routes.LOGIN
         } catch (e: Exception) {
-            // No profile or no internet: the user can sign in again.
-            signOutToLogin()
+            Routes.LOGIN
         }
     }
 
