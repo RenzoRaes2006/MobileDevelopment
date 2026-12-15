@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -39,6 +40,12 @@ data class FoodPackage(
 )
 
 /**
+ * A list of packages and where it came from. [fromCache] is true while Firestore can only answer from the copy
+ * on the phone (no connection), so the list may be out of date; false once the server answered.
+ */
+data class PackageSnapshot(val packages: List<FoodPackage>, val fromCache: Boolean)
+
+/**
  * What the ViewModels need from the packages. It is an interface so a unit test can use a fake
  * instead of Firebase. Packages are stored in packages/{id}, with the uid of the merchant as ownerId.
  */
@@ -55,6 +62,13 @@ interface PackageRepository {
      * Realtime (K5): a package that is put online, taken offline or changed gives a new list at once.
      */
     fun visiblePackagesOn(date: String): Flow<List<FoodPackage>>
+
+    /**
+     * The same list as [visiblePackagesOn], with the information if it comes from the phone or from the server,
+     * so "Ontdekken" can say that it is offline (G1). By default the list always counts as coming from the server.
+     */
+    fun visiblePackagesWithSource(date: String): Flow<PackageSnapshot> =
+        visiblePackagesOn(date).map { PackageSnapshot(it, fromCache = false) }
 
     /** Creates a package of the signed-in merchant, visible for customers. Throws the Firebase exception when it fails. */
     suspend fun createPackage(details: PackageDetails)
@@ -83,12 +97,16 @@ class FirebasePackageRepository(
     }
 
     override fun visiblePackagesOn(date: String): Flow<List<FoodPackage>> =
+        visiblePackagesWithSource(date).map { it.packages }
+
+    override fun visiblePackagesWithSource(date: String): Flow<PackageSnapshot> =
         // Two "equal to" filters need no extra index in Firestore.
         firestore.collection(PACKAGES)
             .whereEqualTo("pickupDate", date)
             .whereEqualTo("visible", true)
-            .snapshots()
-            .map { snapshot -> snapshot.documents.toSortedPackages() }
+            // INCLUDE: also tell when only the source changes from "cache" to "server".
+            .snapshots(MetadataChanges.INCLUDE)
+            .map { snapshot -> PackageSnapshot(snapshot.documents.toSortedPackages(), snapshot.metadata.isFromCache) }
 
     override suspend fun createPackage(details: PackageDetails) {
         val uid = signedInUid()

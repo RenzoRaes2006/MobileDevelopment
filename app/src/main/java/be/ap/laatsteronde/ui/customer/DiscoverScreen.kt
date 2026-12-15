@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.ShopCategory
 import be.ap.laatsteronde.ui.auth.FieldError
+import be.ap.laatsteronde.ui.components.OfflineBanner
 import be.ap.laatsteronde.ui.theme.Kraft
 
 /**
@@ -111,6 +112,13 @@ fun DiscoverScreen(
                 )
             }
 
+            if (packages.isOffline) {
+                OfflineBanner(
+                    text = stringResource(R.string.customer_packages_offline),
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
+
             when {
                 packages.isLoading -> Box(Modifier.fillMaxWidth().padding(top = 32.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -122,7 +130,10 @@ fun DiscoverScreen(
                     }
                 }
                 packages.offers.isEmpty() -> Text(
-                    text = stringResource(R.string.customer_packages_empty),
+                    // Offline an empty list does not mean there are no packages: we just cannot see them.
+                    text = stringResource(
+                        if (packages.isOffline) R.string.customer_packages_empty_offline else R.string.customer_packages_empty
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)
