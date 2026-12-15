@@ -165,6 +165,40 @@ class PackageFormViewModelTest {
     }
 
     @Test
+    fun everyFailedCheck_countsAsASubmitFailure_soTheScreenScrollsToTheMistake() {
+        val viewModel = viewModel()
+        assertEquals(0, viewModel.uiState.value.submitFailures)
+
+        viewModel.save()
+        assertEquals(1, viewModel.uiState.value.submitFailures)
+
+        viewModel.save()
+        assertEquals(2, viewModel.uiState.value.submitFailures)
+    }
+
+    @Test
+    fun aValidForm_isNotASubmitFailure() {
+        val viewModel = viewModelWithValidForm()
+
+        viewModel.save()
+
+        assertEquals(0, viewModel.uiState.value.submitFailures)
+    }
+
+    @Test
+    fun saveWithoutInternet_givesAGeneralMessage_notAFieldError() {
+        packages.saveError = FirebaseNetworkException("offline")
+        val viewModel = viewModelWithValidForm()
+
+        viewModel.save()
+
+        val state = viewModel.uiState.value
+        assertEquals(R.string.error_no_internet, state.errorMessage)
+        assertNull(state.titleError)
+        assertEquals("the screen does not scroll for it: the message has a fixed place", 0, state.submitFailures)
+    }
+
+    @Test
     fun priceHigherThanTheOriginalValue_isRefused() {
         val viewModel = viewModelWithValidForm()
         viewModel.onPriceChange("14,00")

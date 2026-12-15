@@ -35,6 +35,8 @@ internal const val PACKAGE_QUANTITY_MAX = 999
  * [saved] becomes true after a successful save: the screen then goes back to Vandaag.
  * [photoBase64] is the chosen photo, already small and in Base64 (H4); [isProcessingPhoto] is true while
  * it is being made smaller. The photo lives here, in the ViewModel, so it survives a rotation.
+ * [submitFailures] goes up each time "Pakket online zetten" finds a mistake in the form, so the screen
+ * scrolls to the first one: it can be out of sight in a long form.
  */
 data class PackageFormUiState(
     val title: String = "",
@@ -55,7 +57,8 @@ data class PackageFormUiState(
     @StringRes val originalValueError: Int? = null,
     @StringRes val quantityError: Int? = null,
     @StringRes val timeError: Int? = null,
-    @StringRes val errorMessage: Int? = null
+    @StringRes val errorMessage: Int? = null,
+    val submitFailures: Int = 0
 )
 
 /**
@@ -167,7 +170,8 @@ class PackageFormViewModel(
                     priceError = priceError,
                     originalValueError = originalError,
                     quantityError = quantityError,
-                    timeError = timeError
+                    timeError = timeError,
+                    submitFailures = it.submitFailures + 1
                 )
             }
             return

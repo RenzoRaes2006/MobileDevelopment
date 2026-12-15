@@ -6,6 +6,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -118,6 +121,25 @@ private fun NewPackageContent(
     modifier: Modifier = Modifier
 ) {
     val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+
+    // A mistake can be out of sight in a long form: after "Pakket online zetten" the form scrolls to the first one.
+    val titleErrorView = remember { BringIntoViewRequester() }
+    val descriptionErrorView = remember { BringIntoViewRequester() }
+    val priceErrorView = remember { BringIntoViewRequester() }
+    val quantityErrorView = remember { BringIntoViewRequester() }
+    val timeErrorView = remember { BringIntoViewRequester() }
+    LaunchedEffect(state.submitFailures) {
+        if (state.submitFailures == 0) return@LaunchedEffect
+        when {
+            state.titleError != null -> titleErrorView
+            state.descriptionError != null -> descriptionErrorView
+            state.priceError != null || state.originalValueError != null -> priceErrorView
+            state.quantityError != null -> quantityErrorView
+            state.timeError != null -> timeErrorView
+            else -> null
+        }?.bringIntoView()
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
         // Header: the cross and the title.
         Row(
@@ -166,7 +188,7 @@ private fun NewPackageContent(
                     isError = state.titleError != null
                 )
             }
-            state.titleError?.let { FieldError(it) }
+            state.titleError?.let { FieldError(it, Modifier.bringIntoViewRequester(titleErrorView)) }
 
             Spacer(Modifier.height(16.dp))
             LabeledField(R.string.package_label_description) {
@@ -179,7 +201,7 @@ private fun NewPackageContent(
                     isError = state.descriptionError != null
                 )
             }
-            state.descriptionError?.let { FieldError(it) }
+            state.descriptionError?.let { FieldError(it, Modifier.bringIntoViewRequester(descriptionErrorView)) }
 
             // Price and original value next to each other; the messages come under both fields.
             Spacer(Modifier.height(16.dp))
@@ -203,8 +225,11 @@ private fun NewPackageContent(
                     )
                 }
             }
-            state.priceError?.let { FieldError(it) }
-            state.originalValueError?.let { FieldError(it) }
+            // One requester for both: the two messages are next to each other.
+            Column(Modifier.bringIntoViewRequester(priceErrorView)) {
+                state.priceError?.let { FieldError(it) }
+                state.originalValueError?.let { FieldError(it) }
+            }
 
             Spacer(Modifier.height(16.dp))
             LabeledField(R.string.package_label_quantity) {
@@ -216,7 +241,7 @@ private fun NewPackageContent(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
-            state.quantityError?.let { FieldError(it) }
+            state.quantityError?.let { FieldError(it, Modifier.bringIntoViewRequester(quantityErrorView)) }
 
             Spacer(Modifier.height(16.dp))
             FieldLabel(R.string.package_label_window)
@@ -239,10 +264,13 @@ private fun NewPackageContent(
                     )
                 }
             }
-            state.timeError?.let { FieldError(it) }
-            state.errorMessage?.let { FieldError(it) }
+            state.timeError?.let { FieldError(it, Modifier.bringIntoViewRequester(timeErrorView)) }
             Spacer(Modifier.height(16.dp))
         }
+
+        // The message about the save (no internet, failed) stands above the button, outside the scrolling form:
+        // at the bottom of the form it was hidden behind the button.
+        state.errorMessage?.let { FieldError(it, Modifier.padding(horizontal = 16.dp)) }
 
         // The button stays at the bottom while the form scrolls.
         Button(
