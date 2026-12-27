@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -58,23 +59,81 @@ data class PackageFormUiState(
     @StringRes val quantityError: Int? = null,
     @StringRes val timeError: Int? = null,
     @StringRes val errorMessage: Int? = null,
-    val submitFailures: Int = 0
+    val submitFailures: Int = 0,
+    /** True when the form changes a package that exists (H7), false for a new one. */
+    val isEditing: Boolean = false,
+    /** True while the package that is changed is being read. */
+    val isLoadingPackage: Boolean = false,
+    /** True when that package could not be read: there is nothing to change then, and nothing to save. */
+    val loadFailed: Boolean = false
 )
 
 /**
  * Checks and saves a new package of the signed-in merchant. [today] gives the date of the
  * pick-up window ("yyyy-MM-dd") and [currentTime] the time now ("HH:mm"); they are parameters so a unit test
  * can use a fixed clock. [photoEncoder] makes a photo small and turns it into Base64.
+ * With an [editingId] the same form changes that package (H7): it is read first and fills the fields.
  */
 class PackageFormViewModel(
     private val packageRepository: PackageRepository,
     private val photoEncoder: PhotoEncoder,
     private val today: () -> String = ::todayAsText,
-    private val currentTime: () -> String = ::timeNowAsText
+    private val currentTime: () -> String = ::timeNowAsText,
+    private val editingId: String? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(PackageFormUiState())
+    private val _uiState = MutableStateFlow(PackageFormUiState(isEditing = editingId != null, isLoadingPackage = editingId != null))
     val uiState: StateFlow<PackageFormUiState> = _uiState.asStateFlow()
+
+    /** What was left when the package was read: the number is only written when the merchant changed it. */
+    private var loadedQuantity: Int? = null
+
+    init {
+        if (editingId != null) loadPackage(editingId)
+    }
+
+    /** "Opnieuw proberen" after the package could not be read. */
+    fun retryLoad() {
+        editingId?.let(::loadPackage)
+    }
+
+    /** Reads the package that is changed and puts it in the fields. */
+    fun loadPackage(packageId: String) {
+        _uiState.update { it.copy(isLoadingPackage = true, loadFailed = false, errorMessage = null) }
+        viewModelScope.launch {
+            try {
+                val found = withTimeout(LOAD_TIMEOUT_MILLIS) { packageRepository.packageById(packageId) }
+                if (found == null) {
+                    _uiState.update { it.copy(isLoadingPackage = false, loadFailed = true, errorMessage = R.string.error_package_not_found) }
+                    return@launch
+                }
+                val details = found.details
+                loadedQuantity = details.quantity
+                _uiState.update {
+                    it.copy(
+                        isLoadingPackage = false,
+                        title = details.title,
+                        description = details.description,
+                        price = centsToInput(details.priceCents),
+                        originalValue = centsToInput(details.originalPriceCents),
+                        quantity = details.quantity.toString(),
+                        pickupFrom = details.pickupFrom,
+                        pickupTo = details.pickupTo,
+                        photoBase64 = details.photoBase64
+                    )
+                }
+            } catch (e: TimeoutCancellationException) {
+                // Must come before CancellationException, which this one is a kind of.
+                _uiState.update { it.copy(isLoadingPackage = false, loadFailed = true, errorMessage = R.string.error_no_internet) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(isLoadingPackage = false, loadFailed = true, errorMessage = shopErrorMessageFor(e, R.string.error_package_load_failed))
+                }
+            }
+        }
+    }
 
     // Each change also clears the error of that field and the general message.
     fun onTitleChange(title: String) =
@@ -127,12 +186,16 @@ class PackageFormViewModel(
         val state = _uiState.value
         // While the photo is being made smaller, the package would be saved without it.
         if (state.isSaving || state.saved || state.isProcessingPhoto) return
+        // A package that is being read, or could not be read, has nothing to save yet.
+        if (state.isLoadingPackage || state.loadFailed) return
 
         val title = state.title.trim()
         val description = state.description.trim()
         val priceCents = parseEuroToCents(state.price)
         val originalCents = parseEuroToCents(state.originalValue)
-        val quantity = state.quantity.trim().toIntOrNull()?.takeIf { it in 1..PACKAGE_QUANTITY_MAX }
+        // A package that is sold out has 0 left: the merchant may change its title without giving it a number.
+        val allowedQuantities = if (editingId != null) 0..PACKAGE_QUANTITY_MAX else 1..PACKAGE_QUANTITY_MAX
+        val quantity = state.quantity.trim().toIntOrNull()?.takeIf { it in allowedQuantities }
         val from = normalizeTime(state.pickupFrom)
         val to = normalizeTime(state.pickupTo)
 
@@ -193,7 +256,13 @@ class PackageFormViewModel(
             try {
                 // Without internet Firestore keeps the write in a queue and waits for ever, so
                 // after a while we tell the merchant instead of showing a spinner without end.
-                withTimeout(SAVE_TIMEOUT_MILLIS) { packageRepository.createPackage(details) }
+                withTimeout(SAVE_TIMEOUT_MILLIS) {
+                    if (editingId != null) {
+                        packageRepository.updatePackage(editingId, details, changeQuantity = quantity != loadedQuantity)
+                    } else {
+                        packageRepository.createPackage(details)
+                    }
+                }
                 _uiState.update { it.copy(isSaving = false, saved = true) }
             } catch (e: TimeoutCancellationException) {
                 // Must come before CancellationException, which this one is a kind of.
@@ -209,10 +278,17 @@ class PackageFormViewModel(
     }
 
     companion object {
-        /** Builds the ViewModel with Firestore and the real photo encoder. */
+        /** Reading the package that is changed takes longer than this: counts as "no internet". */
+        const val LOAD_TIMEOUT_MILLIS = 10_000L
+
+        /** Builds the ViewModel with Firestore and the real photo encoder; a route with a "packageId" changes that package. */
         fun factory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                PackageFormViewModel(FirebasePackageRepository(), AndroidPhotoEncoder(context.applicationContext))
+                PackageFormViewModel(
+                    FirebasePackageRepository(),
+                    AndroidPhotoEncoder(context.applicationContext),
+                    editingId = createSavedStateHandle().get<String>("packageId")
+                )
             }
         }
     }

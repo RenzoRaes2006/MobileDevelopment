@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,6 +98,7 @@ fun NewPackageScreen(
         },
         onRemovePhoto = viewModel::onPhotoRemoved,
         onSave = viewModel::save,
+        onRetryLoad = viewModel::retryLoad,
         onClose = onDone,
         modifier = modifier
     )
@@ -118,7 +120,8 @@ private fun NewPackageContent(
     onRemovePhoto: () -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRetryLoad: () -> Unit = {}
 ) {
     val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
@@ -158,7 +161,7 @@ private fun NewPackageContent(
                     .clickable(role = Role.Button, onClick = onClose)
             )
             Text(
-                text = stringResource(R.string.package_new_title),
+                text = stringResource(if (state.isEditing) R.string.package_edit_title else R.string.package_new_title),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp)
             )
         }
@@ -169,6 +172,26 @@ private fun NewPackageContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
+            // H7: while the package is read, or when it could not be read, there is no form to fill in yet.
+            if (state.isEditing && state.isLoadingPackage) {
+                Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+            if (state.loadFailed) {
+                state.errorMessage?.let { FieldError(it) }
+                OutlinedButton(onClick = onRetryLoad, modifier = Modifier.padding(top = 12.dp)) {
+                    Text(stringResource(R.string.package_edit_retry))
+                }
+            }
+            val showForm = !state.isLoadingPackage && !state.loadFailed
+            if (showForm && state.isEditing) {
+                Text(
+                    text = stringResource(R.string.package_edit_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 12.dp)
+                )
+            }
+            if (showForm) {
             FieldLabel(R.string.package_label_photo)
             PackagePhotoPicker(
                 photoBase64 = state.photoBase64,
@@ -241,6 +264,14 @@ private fun NewPackageContent(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
+            if (state.isEditing) {
+                Text(
+                    text = stringResource(R.string.package_edit_quantity_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             state.quantityError?.let { FieldError(it, Modifier.bringIntoViewRequester(quantityErrorView)) }
 
             Spacer(Modifier.height(16.dp))
@@ -265,6 +296,7 @@ private fun NewPackageContent(
                 }
             }
             state.timeError?.let { FieldError(it, Modifier.bringIntoViewRequester(timeErrorView)) }
+            }
             Spacer(Modifier.height(16.dp))
         }
 
@@ -275,7 +307,7 @@ private fun NewPackageContent(
         // The button stays at the bottom while the form scrolls.
         Button(
             onClick = onSave,
-            enabled = !state.isSaving && !state.isProcessingPhoto,
+            enabled = !state.isSaving && !state.isProcessingPhoto && !state.isLoadingPackage && !state.loadFailed,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 16.dp)
@@ -288,7 +320,10 @@ private fun NewPackageContent(
                     color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(stringResource(R.string.package_button_publish), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(if (state.isEditing) R.string.package_button_save_changes else R.string.package_button_publish),
+                    style = MaterialTheme.typography.labelLarge
+                )
             }
         }
     }

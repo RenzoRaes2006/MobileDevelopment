@@ -162,6 +162,15 @@ try {
   check('owner can switch visible off', await commit(merchant.token, [patchWrite(mainId, { visible: { booleanValue: false } })]), true);
   if (other) check('other merchant cannot change a package', await commit(other.token, [patchWrite(mainId, { visible: { booleanValue: true } })]), false);
   check('customer cannot change a package', await commit(customer.token, [patchWrite(mainId, { visible: { booleanValue: true } })]), false);
+  // H7: the merchant changes a package: title, description, prices, window, number and photo.
+  check('owner can change title, price and window', await commit(merchant.token, [patchWrite(mainId, {
+    title: str('Aangepast'), priceCents: int(300), pickupFrom: str('17:00'), pickupTo: str('20:00') })]), true);
+  check('owner can change the number', await commit(merchant.token, [patchWrite(mainId, { quantity: int(7) })]), true);
+  check('owner can set a package to sold out', await commit(merchant.token, [patchWrite(mainId, { quantity: int(0) })]), true);
+  check('owner cannot give a window that ends before it begins', await commit(merchant.token, [patchWrite(mainId, { pickupFrom: str('20:00'), pickupTo: str('17:00') })]), false);
+  check('owner cannot change the price to the original value', await commit(merchant.token, [patchWrite(mainId, { priceCents: int(1200) })]), false);
+  check('owner cannot make the title empty', await commit(merchant.token, [patchWrite(mainId, { title: str('') })]), false);
+  check('a customer cannot change the title', await commit(customer.token, [patchWrite(mainId, { title: str('Gratis') })]), false);
   check('owner cannot give the package to somebody else', await commit(merchant.token, [patchWrite(mainId, { ownerId: str(STRANGER_UID) })]), false);
   check('owner cannot make the price higher than the original', await commit(merchant.token, [patchWrite(mainId, { priceCents: int(5000) })]), false);
 

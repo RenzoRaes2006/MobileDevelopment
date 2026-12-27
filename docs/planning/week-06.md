@@ -20,6 +20,8 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 - Twee bestellingen bij dezelfde handelaar worden één: een tweede reservatie van dezelfde klant bij dezelfde winkel op dezelfde dag, terwijl de eerste nog niet is afgehaald, krijgt de ophaalcode van de eerste. De klant ziet één ticket met alle pakketten en één totaal, de handelaar voert één code in en alles wordt in één keer afgehaald. Zo is er geen nieuw datamodel nodig en blijven de security rules voor reserveren hetzelfde
 - 323 unit tests slagen
 
+- H7 pakket aanpassen: knop "Aanpassen" op elke pakketkaart bij Vandaag opent hetzelfde formulier als "Nieuw pakket", ingevuld met het bestaande pakket (titel, beschrijving, prijzen, aantal, uur, foto). De dag en de eigenaar blijven. Het aantal wordt alleen geschreven als de handelaar het wijzigt, zodat een klant die ondertussen reserveerde niet overschreven wordt; een uitverkocht pakket (0) kan zonder aantal aangepast worden. Wie al reserveerde, houdt prijs, titel en ophaaluur van dat moment (er staat een melding bij het formulier). De bestaande rules volstaan; 7 nieuwe regeltestgevallen (80 van 80 slagen)
+
 ## Problemen / niet gelukt
 - (nog in te vullen)
 
@@ -36,7 +38,7 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 ### Should (daarna)
 - [ ] K11: reservatie annuleren zolang het ophaalvenster niet begonnen is; het pakket komt terug beschikbaar (transactie en security rules)
 - [x] H6: reservatie als opgehaald markeren na controle van de ophaalcode (security rules)
-- [ ] H7: een pakket aanpassen (offline halen werkt al)
+- [x] H7: een pakket aanpassen (offline halen werkt al)
 - [ ] G4: dark mode (kleurenschema en app-icoon zijn af). Eerst kiezen hoe: de app start nu altijd in light, dus bijvoorbeeld een schakelaar in het profielmenu
 
 ## Tegen de week erna (23/12)

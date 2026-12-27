@@ -47,6 +47,26 @@ class PackageFormViewModelTest {
         }
 
         override suspend fun setVisible(packageId: String, visible: Boolean) = Unit
+
+        /** The package that "exists" for the edit tests, and what happened to it. */
+        var stored: FoodPackage? = null
+        var loadError: Exception? = null
+        var loadHangs = false
+        var updateError: Exception? = null
+        var updateHangs = false
+        val updates = mutableListOf<Triple<String, PackageDetails, Boolean>>()
+
+        override suspend fun packageById(packageId: String): FoodPackage? {
+            if (loadHangs) awaitCancellation()
+            loadError?.let { throw it }
+            return stored?.takeIf { it.id == packageId }
+        }
+
+        override suspend fun updatePackage(packageId: String, details: PackageDetails, changeQuantity: Boolean) {
+            if (updateHangs) awaitCancellation()
+            updateError?.let { throw it }
+            updates += Triple(packageId, details, changeQuantity)
+        }
     }
 
     /** Gives a fixed text instead of scaling a real photo; [result] null means "cannot be read". */
@@ -530,5 +550,233 @@ class PackageFormViewModelTest {
 
         assertTrue(viewModel.uiState.value.isProcessingPhoto)
         assertTrue(packages.created.isEmpty())
+    }
+
+    // --- changing a package (H7) ---
+
+    private fun existing(quantity: Int = 4, photo: String? = "OLDPHOTO") = FoodPackage(
+        id = "p1",
+        ownerId = "uid",
+        details = PackageDetails(
+            title = "Brood", description = "Vers van vanmorgen", priceCents = 450, originalPriceCents = 1500,
+            quantity = quantity, pickupDate = "2026-11-25", pickupFrom = "17:00", pickupTo = "19:00", photoBase64 = photo
+        ),
+        visible = true
+    )
+
+    private fun editing(stored: FoodPackage? = existing()): PackageFormViewModel {
+        packages.stored = stored
+        return PackageFormViewModel(packages, photos, today = { "2026-11-25" }, currentTime = { timeNow }, editingId = "p1")
+    }
+
+    @Test
+    fun editing_fillsTheFormWithThePackage() {
+        val viewModel = editing()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isEditing)
+        assertFalse(state.isLoadingPackage)
+        assertFalse(state.loadFailed)
+        assertEquals("Brood", state.title)
+        assertEquals("Vers van vanmorgen", state.description)
+        assertEquals("4,50", state.price)
+        assertEquals("15,00", state.originalValue)
+        assertEquals("4", state.quantity)
+        assertEquals("17:00", state.pickupFrom)
+        assertEquals("19:00", state.pickupTo)
+        assertEquals("OLDPHOTO", state.photoBase64)
+    }
+
+    @Test
+    fun aNewPackage_isNotInEditMode() {
+        val state = viewModel().uiState.value
+
+        assertFalse(state.isEditing)
+        assertFalse(state.isLoadingPackage)
+    }
+
+    @Test
+    fun whileThePackageIsRead_itIsLoading_andNothingIsSaved() {
+        packages.loadHangs = true
+        val viewModel = editing()
+
+        assertTrue(viewModel.uiState.value.isLoadingPackage)
+        viewModel.save()
+
+        assertTrue(packages.updates.isEmpty())
+    }
+
+    @Test
+    fun aPackageThatIsGone_cannotBeChanged() {
+        val viewModel = editing(stored = null)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.loadFailed)
+        assertEquals(R.string.error_package_not_found, state.errorMessage)
+        viewModel.save()
+        assertTrue(packages.updates.isEmpty())
+    }
+
+    @Test
+    fun readingWithoutInternet_failsWithNoInternet_andTryingAgainWorks() {
+        packages.stored = existing()
+        packages.loadError = FirebaseNetworkException("offline")
+        val viewModel = PackageFormViewModel(packages, photos, today = { "2026-11-25" }, currentTime = { timeNow }, editingId = "p1")
+        assertTrue(viewModel.uiState.value.loadFailed)
+        assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
+
+        packages.loadError = null
+        viewModel.retryLoad()
+
+        assertFalse(viewModel.uiState.value.loadFailed)
+        assertNull(viewModel.uiState.value.errorMessage)
+        assertEquals("Brood", viewModel.uiState.value.title)
+    }
+
+    @Test
+    fun aReadThatNeverFinishes_endsWithNoInternet() {
+        packages.loadHangs = true
+        val viewModel = editing()
+
+        scheduler.advanceTimeBy(PackageFormViewModel.LOAD_TIMEOUT_MILLIS + 1)
+
+        assertTrue(viewModel.uiState.value.loadFailed)
+        assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isLoadingPackage)
+    }
+
+    @Test
+    fun saving_changesThePackage_notCreatesANewOne() {
+        val viewModel = editing()
+        viewModel.onTitleChange("Brood en gebak")
+        viewModel.onPriceChange("3,00")
+
+        viewModel.save()
+
+        assertTrue(packages.created.isEmpty())
+        val (id, details, _) = packages.updates.single()
+        assertEquals("p1", id)
+        assertEquals("Brood en gebak", details.title)
+        assertEquals(300, details.priceCents)
+        assertEquals(1500, details.originalPriceCents)
+        assertEquals("17:00", details.pickupFrom)
+        assertEquals("OLDPHOTO", details.photoBase64)
+        assertTrue(viewModel.uiState.value.saved)
+    }
+
+    @Test
+    fun theNumber_isOnlyWritten_whenTheMerchantChangedIt() {
+        val untouched = editing()
+        untouched.onTitleChange("Ander brood")
+        untouched.save()
+        assertEquals("a customer who reserved meanwhile is not overwritten", false, packages.updates.single().third)
+
+        packages.updates.clear()
+        val changed = editing()
+        changed.onQuantityChange("9")
+        changed.save()
+        assertEquals(true, packages.updates.single().third)
+        assertEquals(9, packages.updates.single().second.quantity)
+    }
+
+    @Test
+    fun aSoldOutPackage_canBeChanged_withoutGivingItANumber() {
+        val viewModel = editing(stored = existing(quantity = 0))
+        viewModel.onTitleChange("Nieuwe titel")
+
+        viewModel.save()
+
+        assertNull(viewModel.uiState.value.quantityError)
+        assertEquals(0, packages.updates.single().second.quantity)
+        assertEquals(false, packages.updates.single().third)
+    }
+
+    @Test
+    fun aNumberAbove999_isStillRefused_whenChanging() {
+        val viewModel = editing()
+        viewModel.onQuantityChange("1000")
+
+        viewModel.save()
+
+        assertEquals(R.string.error_package_quantity_invalid, viewModel.uiState.value.quantityError)
+        assertTrue(packages.updates.isEmpty())
+    }
+
+    @Test
+    fun theSameChecksApply_whenChanging() {
+        val viewModel = editing()
+        viewModel.onPriceChange("20,00")
+
+        viewModel.save()
+
+        assertEquals(R.string.error_package_price_not_lower, viewModel.uiState.value.priceError)
+        assertTrue(packages.updates.isEmpty())
+    }
+
+    @Test
+    fun aWindowThatIsOver_isRefused_whenChanging() {
+        val viewModel = editing()
+        viewModel.onPickupToChange("13:00")
+        viewModel.onPickupFromChange("12:00")
+
+        viewModel.save()
+
+        assertEquals(R.string.error_package_window_past, viewModel.uiState.value.timeError)
+        assertTrue(packages.updates.isEmpty())
+    }
+
+    @Test
+    fun removingThePhoto_savesAPackageWithoutPhoto() {
+        val viewModel = editing()
+        viewModel.onPhotoRemoved()
+
+        viewModel.save()
+
+        assertNull(packages.updates.single().second.photoBase64)
+    }
+
+    @Test
+    fun aNewPhoto_replacesTheOldOne() {
+        val viewModel = editing()
+        viewModel.onPhotoPicked(TestPhoto)
+
+        viewModel.save()
+
+        assertEquals("BASE64PHOTO", packages.updates.single().second.photoBase64)
+    }
+
+    @Test
+    fun savingWithoutInternet_keepsTheForm_andSaysNoInternet() {
+        val viewModel = editing()
+        packages.updateError = FirebaseNetworkException("offline")
+
+        viewModel.save()
+
+        assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.saved)
+        assertEquals("Brood", viewModel.uiState.value.title)
+    }
+
+    @Test
+    fun aSaveThatNeverFinishes_endsWithNoInternet() {
+        val viewModel = editing()
+        packages.updateHangs = true
+
+        viewModel.save()
+        assertTrue(viewModel.uiState.value.isSaving)
+        scheduler.advanceTimeBy(SAVE_TIMEOUT_MILLIS + 1)
+
+        assertEquals(R.string.error_no_internet, viewModel.uiState.value.errorMessage)
+        assertFalse(viewModel.uiState.value.isSaving)
+    }
+
+    @Test
+    fun savingTwice_changesOnce() {
+        val viewModel = editing()
+
+        viewModel.save()
+        viewModel.save()
+
+        assertEquals(1, packages.updates.size)
     }
 }
