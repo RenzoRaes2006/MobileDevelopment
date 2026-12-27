@@ -117,7 +117,10 @@
     <string name="pickup_ready_title">Klopt: klaar om af te halen</string>
     <string name="pickup_line">%1$s · %2$s</string>
     <string name="pickup_confirm">Markeer als opgehaald</string>
-    <string name="pickup_done">Opgehaald! Je hebt %1$d bestelling overhandigd.</string>
+    <plurals name="pickup_done">
+        <item quantity="one">Opgehaald! Je hebt %1$d pakket overhandigd.</item>
+        <item quantity="other">Opgehaald! Je hebt %1$d pakketten overhandigd.</item>
+    </plurals>
     <string name="pickup_next">Volgende bestelling</string>
     <string name="pickup_not_found">Deze code hoort niet bij een bestelling van jouw winkel. Controleer de code of vraag het ticket opnieuw.</string>
     <string name="pickup_already_collected">Deze bestelling is al opgehaald.</string>

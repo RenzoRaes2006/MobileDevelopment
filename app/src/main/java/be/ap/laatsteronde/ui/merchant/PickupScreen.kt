@@ -178,7 +178,7 @@ private fun ReadyCard(reservations: List<CachedReservation>, isConfirming: Boole
 private fun DoneCard(count: Int) {
     val shape = RoundedCornerShape(16.dp)
     Text(
-        text = stringResource(R.string.pickup_done, count),
+        text = pluralStringResource(R.plurals.pickup_done, count, count),
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier

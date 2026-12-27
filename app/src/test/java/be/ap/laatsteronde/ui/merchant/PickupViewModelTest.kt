@@ -209,9 +209,21 @@ class PickupViewModelTest {
         viewModel.confirm()
 
         assertEquals(listOf(listOf(one, two)), repository.collected)
-        assertEquals(2, viewModel.uiState.value.collectedCount)
+        assertEquals("one package each", 2, viewModel.uiState.value.collectedCount)
         assertNull(viewModel.uiState.value.result)
         assertFalse(viewModel.uiState.value.isConfirming)
+    }
+
+    @Test
+    fun theNumberHandedOver_countsPackages_notReservations() {
+        repository.withCode = listOf(reservation("a", quantity = 3), reservation("b", bagId = "2", quantity = 2))
+        val viewModel = viewModel()
+        viewModel.typeCode()
+        viewModel.check()
+
+        viewModel.confirm()
+
+        assertEquals(5, viewModel.uiState.value.collectedCount)
     }
 
     @Test

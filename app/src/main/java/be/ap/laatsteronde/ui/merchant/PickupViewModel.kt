@@ -68,7 +68,7 @@ data class PickupUiState(
     val isChecking: Boolean = false,
     val result: PickupResult? = null,
     val isConfirming: Boolean = false,
-    /** Set after "opgehaald": how many reservations were handed over. */
+    /** Set after "opgehaald": how many packages were handed over. */
     val collectedCount: Int? = null,
     @StringRes val errorMessage: Int? = null
 ) {
@@ -134,7 +134,8 @@ class PickupViewModel(
                 // Without internet Firestore keeps a write in a queue for ever; so we wait a while and then say no.
                 withTimeout(SAVE_TIMEOUT_MILLIS) { repository.markCollected(ready.reservations) }
                 _uiState.update {
-                    it.copy(isConfirming = false, result = null, collectedCount = ready.reservations.size)
+                    // The number of packages handed over, not of reservations: one order can be several reservations.
+                    it.copy(isConfirming = false, result = null, collectedCount = ready.reservations.sumOf { r -> r.quantity })
                 }
             } catch (e: TimeoutCancellationException) {
                 _uiState.update { it.copy(isConfirming = false, errorMessage = R.string.error_no_internet) }

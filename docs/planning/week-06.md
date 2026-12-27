@@ -13,6 +13,13 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 
 - G2 rotatie: alle schermen op de emulator gekanteld (staand, liggend, weer staand) en de zichtbare teksten vergeleken: login (ingetypte tekst), registreren (rol en velden), Ontdekken (filter, hartje), Kaart (winkelkaart open, verschoven kaart), pakketdetail (gekozen aantal), Bestellingen, Favorieten, Vandaag, Mijn winkel (bewerkte naam, open categoriemenu) en Nieuw pakket (ingevulde velden, open klok). Er ging nergens iets verloren. Aangepast voor de liggende stand: de reservatiebalk staat op één rij en de foto van het detail is lager; de winkelkaart op de kaart past nu helemaal (de balk erboven maakt plaats zolang de kaart open is); de kaart houdt positie en zoom bij het draaien (`MarkerMap`); het categoriemenu blijft open (`rememberSaveable`)
 
+- Vorige bestellingen in pagina's van 5 met "Toon meer (nog N)"; het aantal zichtbare staat in de ViewModel, dus het blijft bij draaien
+- H6 afhalen door de handelaar: knop "Bestelling afhalen" op Vandaag. Code intypen (kleine letters of streepjes mogen, `normalizePickupCode`) of de QR-code scannen (ZXing `zxing-android-embedded`, werkt offline). Foute code, al opgehaald, geannuleerd en "nog niet" geven elk een eigen melding; zonder internet zegt het "geen internet". Markeren gebeurt in één transactie
+- Security rules voor "opgehaald": alleen de handelaar van de winkel, alleen van `reserved` naar `collected`, alleen samen met de juiste ophaalcode (`collectedWithCode`) en een servertijd, en er mag niets anders veranderen. Uitgerold en getest op het echte project met `scripts/test-package-rules.mjs`: 73 van de 73 gevallen kloppen, waaronder 16 nieuwe voor H6
+- De klant kiest op het ticket en bij een actieve bestelling tussen "Code" (zoals het was) en "QR-code". De QR-tekst is `LR:` + de code. Een test leest de QR terug met dezelfde bibliotheek als de scanner, en een tweede lezer (jsQR) las de QR van het scherm als `LR:FTD4WG`
+- Twee bestellingen bij dezelfde handelaar worden één: een tweede reservatie van dezelfde klant bij dezelfde winkel op dezelfde dag, terwijl de eerste nog niet is afgehaald, krijgt de ophaalcode van de eerste. De klant ziet één ticket met alle pakketten en één totaal, de handelaar voert één code in en alles wordt in één keer afgehaald. Zo is er geen nieuw datamodel nodig en blijven de security rules voor reserveren hetzelfde
+- 323 unit tests slagen
+
 ## Problemen / niet gelukt
 - (nog in te vullen)
 
@@ -28,7 +35,7 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 
 ### Should (daarna)
 - [ ] K11: reservatie annuleren zolang het ophaalvenster niet begonnen is; het pakket komt terug beschikbaar (transactie en security rules)
-- [ ] H6: reservatie als opgehaald markeren na controle van de ophaalcode (security rules)
+- [x] H6: reservatie als opgehaald markeren na controle van de ophaalcode (security rules)
 - [ ] H7: een pakket aanpassen (offline halen werkt al)
 - [ ] G4: dark mode (kleurenschema en app-icoon zijn af). Eerst kiezen hoe: de app start nu altijd in light, dus bijvoorbeeld een schakelaar in het profielmenu
 
