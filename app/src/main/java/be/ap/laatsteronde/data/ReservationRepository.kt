@@ -2,11 +2,16 @@ package be.ap.laatsteronde.data
 
 import be.ap.laatsteronde.data.local.CachedReservation
 import be.ap.laatsteronde.data.local.ReservationDao
+import be.ap.laatsteronde.ui.customer.isActive
+import be.ap.laatsteronde.ui.customer.pickupCodeForNewReservation
+import be.ap.laatsteronde.ui.merchant.timeNowAsText
+import be.ap.laatsteronde.ui.merchant.todayAsText
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -31,7 +36,24 @@ interface ReservationRepository {
 
     /** The reservations at the shop of the signed-in merchant with a pick-up on [date]. Realtime (H5). */
     fun shopReservationsOn(date: String): Flow<List<CachedReservation>>
+
+    /**
+     * Every reservation at the shop of the signed-in merchant with this pick-up [code], whatever its status (H6).
+     * It asks the server: from the copy on the phone "nothing found" could just mean "not here yet". Throws the
+     * Firebase exception when there is no connection.
+     */
+    suspend fun reservationsWithCode(code: String): List<CachedReservation>
+
+    /**
+     * The merchant handed the order over (H6): marks all [reservations] as collected, in one transaction (all or nothing),
+     * together with their pick-up code, which the rules check. Throws [ReservationChangedException] when one of them is no
+     * longer "reserved", and the Firebase exception when it fails or there is no connection.
+     */
+    suspend fun markCollected(reservations: List<CachedReservation>)
 }
+
+/** A reservation was cancelled or collected by someone else while the merchant was looking at it. */
+class ReservationChangedException : Exception("A reservation is no longer reserved")
 
 /** All Firebase and Room code for reservations lives here. */
 class FirebaseReservationRepository(
@@ -46,6 +68,7 @@ class FirebaseReservationRepository(
     override suspend fun reserve(packageId: String, quantity: Int, storeName: String, storeAddress: String): String? {
         val customerId = signedInUid()
         val packageReference = firestore.collection(PACKAGES).document(packageId)
+        val pickupCode = codeForNewReservation(customerId, packageReference)
         // The id is made first: the package points to it, so the rules can check that both writes belong together.
         val reservationReference = firestore.collection(RESERVATIONS).document()
 
@@ -66,7 +89,7 @@ class FirebaseReservationRepository(
                 storeAddress = storeAddress,
                 quantity = quantity,
                 priceCents = pack.getLong("priceCents")?.toInt() ?: 0,
-                pickupCode = newPickupCode(),
+                pickupCode = pickupCode,
                 pickupDate = pack.getString("pickupDate").orEmpty(),
                 pickupFrom = pack.getString("pickupFrom").orEmpty(),
                 pickupTo = pack.getString("pickupTo").orEmpty(),
@@ -83,6 +106,34 @@ class FirebaseReservationRepository(
         // Save it on the phone at once, so the ticket is there before the listener answers.
         dao.save(listOf(reservation))
         return reservation.id
+    }
+
+    /**
+     * Two orders at the same shop on the same day are one order (the customer shows one ticket): when an order of this
+     * customer at the shop of this package is still waiting, the new reservation gets its pick-up code. Otherwise a new
+     * code. Looking is done before the transaction: if the order is collected in between, the merchant finds the
+     * collected one and the new one under the same code, and hands over only the new one.
+     */
+    private suspend fun codeForNewReservation(
+        customerId: String,
+        packageReference: com.google.firebase.firestore.DocumentReference
+    ): String {
+        val pack = packageReference.get().await()
+        val shopId = pack.getString("shopId")
+        val pickupDate = pack.getString("pickupDate")
+        if (shopId == null || pickupDate == null) return newPickupCode()
+        val waiting = firestore.collection(RESERVATIONS)
+            .whereEqualTo("customerId", customerId)
+            .whereEqualTo("storeId", shopId)
+            .whereEqualTo("pickupDate", pickupDate)
+            .whereEqualTo("status", CachedReservation.RESERVED)
+            .get()
+            .await()
+            .documents
+            .mapNotNull { it.toReservation() }
+            // An order whose window is over counts as past for the customer: it does not join a new one.
+            .filter { isActive(it, todayAsText(), timeNowAsText()) }
+        return pickupCodeForNewReservation(waiting.map { it.pickupCode }, ::newPickupCode)
     }
 
     override fun myOrders(): Flow<List<CachedReservation>> = dao.ordersOf(signedInUid())
@@ -108,6 +159,36 @@ class FirebaseReservationRepository(
             .whereEqualTo("pickupDate", date)
             .snapshots()
             .map { snapshot -> snapshot.documents.mapNotNull { it.toReservation() } }
+
+    override suspend fun reservationsWithCode(code: String): List<CachedReservation> {
+        val snapshot = firestore.collection(RESERVATIONS)
+            .whereEqualTo("storeId", signedInUid())
+            .whereEqualTo("pickupCode", code)
+            .get(Source.SERVER)
+            .await()
+        return snapshot.documents.mapNotNull { it.toReservation() }
+    }
+
+    override suspend fun markCollected(reservations: List<CachedReservation>) {
+        // A transaction, so that without internet it fails at once and does not wait in the queue, and so that
+        // nobody can cancel one of them between looking and writing.
+        firestore.runTransaction { transaction ->
+            val references = reservations.map { firestore.collection(RESERVATIONS).document(it.id) }
+            val current = references.map { transaction.get(it) }
+            if (current.any { it.getString("status") != CachedReservation.RESERVED }) throw ReservationChangedException()
+            reservations.zip(references).forEach { (reservation, reference) ->
+                transaction.update(
+                    reference,
+                    mapOf(
+                        "status" to CachedReservation.COLLECTED,
+                        "collectedAt" to FieldValue.serverTimestamp(),
+                        "collectedWithCode" to reservation.pickupCode
+                    )
+                )
+            }
+            null
+        }.await()
+    }
 
     private fun CachedReservation.toFirestore(): Map<String, Any> = mapOf(
         "customerId" to customerId,

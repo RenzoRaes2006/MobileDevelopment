@@ -57,7 +57,9 @@ fun TicketScreen(
     onKeepLooking: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val order = state.orderWithId(reservationId)
+    // After "Reserveer" the ticket shows the whole order: also the packages that were reserved before at this shop.
+    val order = state.groupWithReservation(reservationId)
+        ?: state.orderWithId(reservationId)?.let { groupOrders(listOf(it)).single() }
 
     Column(
         modifier = Modifier
@@ -102,7 +104,7 @@ fun TicketScreen(
 }
 
 @Composable
-private fun TicketCard(order: CachedReservation) {
+private fun TicketCard(order: OrderGroup) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -115,11 +117,26 @@ private fun TicketCard(order: CachedReservation) {
             style = MaterialTheme.typography.bodySmall,
             color = TextSoft
         )
-        Text(text = order.bagTitle, style = MaterialTheme.typography.titleLarge, color = TextDark)
+        order.lines.forEach { line ->
+            Column {
+                Text(
+                    text = if (order.lines.size > 1) stringResource(R.string.order_line_title, line.quantity, line.title) else line.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextDark
+                )
+                if (order.lines.size > 1) {
+                    Text(
+                        text = stringResource(R.string.customer_package_window, line.pickupFrom, line.pickupTo),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSoft
+                    )
+                }
+            }
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TicketValue(R.string.ticket_pickup, "${order.pickupFrom} – ${order.pickupTo}")
-            TicketValue(R.string.ticket_quantity, order.quantity.toString())
-            TicketValue(R.string.ticket_to_pay, formatCents(order.priceCents * order.quantity))
+            TicketValue(R.string.ticket_quantity, order.totalQuantity.toString())
+            TicketValue(R.string.ticket_to_pay, formatCents(order.totalCents))
         }
         DashedDivider()
         Text(
@@ -129,7 +146,12 @@ private fun TicketCard(order: CachedReservation) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        PickupCodeText(order.pickupCode, color = TextDark, fontSize = 44, modifier = Modifier.fillMaxWidth())
+        PickupCodeOrQr(
+            code = order.pickupCode,
+            codeColor = TextDark,
+            choiceColors = ChoiceColors(selectedBackground = ForestGreen, selectedContent = Color.White, unselectedContent = ForestGreen),
+            codeFontSize = 44
+        )
         Text(
             text = pickupMomentText(order),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
@@ -166,9 +188,11 @@ private const val MINUTES_PER_HOUR = 60
 
 /** "Ophalen kan over 1 u 20 min", "Je kan nu ophalen" or "voorbij". */
 @Composable
-private fun pickupMomentText(order: CachedReservation): String {
+private fun pickupMomentText(order: OrderGroup): String {
     val now = timeNowAsText()
-    if (!isActive(order, todayAsText(), now)) return stringResource(R.string.ticket_over)
+    val today = todayAsText()
+    val over = order.pickupDate < today || (order.pickupDate == today && order.pickupTo <= now)
+    if (over) return stringResource(R.string.ticket_over)
     val wait = minutesBetween(now, order.pickupFrom)
     return when {
         wait <= 0 -> stringResource(R.string.ticket_open_now, order.pickupTo)

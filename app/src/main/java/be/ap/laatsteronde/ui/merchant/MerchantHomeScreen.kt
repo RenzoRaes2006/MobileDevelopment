@@ -38,6 +38,7 @@ private enum class MerchantTab(@StringRes val label: Int, @DrawableRes val icon:
 fun MerchantHomeScreen(
     onNewPackage: () -> Unit,
     onOpenReservations: (String) -> Unit,
+    onPickup: () -> Unit,
     onLogout: () -> Unit,
     shopViewModel: ShopViewModel = viewModel(factory = ShopViewModel.factory(LocalContext.current)),
     todayViewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(LocalContext.current))
@@ -68,6 +69,7 @@ fun MerchantHomeScreen(
                     viewModel = todayViewModel,
                     onOpenReservations = onOpenReservations,
                     onNewPackage = onNewPackage,
+                    onPickup = onPickup,
                     onLogout = onLogout
                 )
                 MerchantTab.MY_SHOP -> MyShopScreen(viewModel = shopViewModel, onLogout = onLogout)

@@ -59,6 +59,8 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation("org.osmdroid:osmdroid-android:6.1.10")
+    // The scanner for the QR code of a ticket (H6) and the QR code itself (ZXing). Works offline, no Google services.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
     // The BoM picks matching versions, so the Firebase libraries below have no version.

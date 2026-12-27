@@ -105,4 +105,29 @@
     <string name="reservations_header">%1$s · %2$s</string>
     <string name="reservations_title">Reservaties</string>
     <string name="reservations_empty">Nog geen reservaties voor dit pakket.</string>
+    <!-- "Bestelling afhalen" (H6): the merchant checks a pick-up code or scans the QR code. -->
+    <string name="pickup_title">Bestelling afhalen</string>
+    <string name="pickup_kicker">Controleer de code van de klant</string>
+    <string name="pickup_open">Bestelling afhalen</string>
+    <string name="pickup_label_code">Ophaalcode</string>
+    <string name="pickup_hint_code">6 tekens, bijvoorbeeld K7M3QX</string>
+    <string name="pickup_check">Controleer code</string>
+    <string name="pickup_scan">QR-code scannen</string>
+    <string name="pickup_scan_prompt">Richt de camera op de QR-code van de klant</string>
+    <string name="pickup_ready_title">Klopt: klaar om af te halen</string>
+    <string name="pickup_line">%1$s · %2$s</string>
+    <string name="pickup_confirm">Markeer als opgehaald</string>
+    <plurals name="pickup_done">
+        <item quantity="one">Opgehaald! Je hebt %1$d pakket overhandigd.</item>
+        <item quantity="other">Opgehaald! Je hebt %1$d pakketten overhandigd.</item>
+    </plurals>
+    <string name="pickup_next">Volgende bestelling</string>
+    <string name="pickup_not_found">Deze code hoort niet bij een bestelling van jouw winkel. Controleer de code of vraag het ticket opnieuw.</string>
+    <string name="pickup_already_collected">Deze bestelling is al opgehaald.</string>
+    <string name="pickup_cancelled">Deze bestelling is geannuleerd.</string>
+    <string name="pickup_not_yet">Deze bestelling is voor %1$s en kan nog niet afgehaald worden.</string>
+    <string name="pickup_error_not_a_ticket">Dit is geen ticket van Laatste Ronde.</string>
+    <string name="pickup_error_check_failed">De code controleren is mislukt. Probeer het opnieuw.</string>
+    <string name="pickup_error_confirm_failed">Markeren als opgehaald is mislukt. Probeer het opnieuw.</string>
+    <string name="pickup_error_changed">Deze bestelling is net veranderd. Kijk opnieuw.</string>
 </resources>

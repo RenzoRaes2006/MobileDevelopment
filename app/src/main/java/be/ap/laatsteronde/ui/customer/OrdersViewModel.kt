@@ -35,12 +35,17 @@ const val PAST_PAGE_SIZE = 5
 data class OrdersUiState(
     val isLoading: Boolean = true,
     val active: List<CachedReservation> = emptyList(),
+    /** The same active orders, those of one shop with one pick-up code together: this is what the customer sees. */
+    val activeGroups: List<OrderGroup> = emptyList(),
     val past: List<CachedReservation> = emptyList(),
     val pastShown: Int = PAST_PAGE_SIZE,
     val isOffline: Boolean = false,
     @StringRes val errorMessage: Int? = null
 ) {
     fun orderWithId(id: String): CachedReservation? = (active + past).firstOrNull { it.id == id }
+
+    /** The group that the reservation with this id belongs to, as long as it is active; else null. */
+    fun groupWithReservation(id: String): OrderGroup? = activeGroups.firstOrNull { id in it.reservationIds }
 
     /** The older orders that are on the screen now, the newest first. */
     val visiblePast: List<CachedReservation> get() = past.take(pastShown)
@@ -89,7 +94,7 @@ class OrdersViewModel(
     /** Splits the orders again with the time of now. */
     private fun publish() {
         val (active, past) = orders.partition { isActive(it, today(), currentTime()) }
-        _uiState.update { it.copy(isLoading = false, active = active, past = past) }
+        _uiState.update { it.copy(isLoading = false, active = active, activeGroups = groupOrders(active), past = past) }
     }
 
     /** "Toon meer": one more page of older orders. */

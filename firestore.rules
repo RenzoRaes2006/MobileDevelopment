@@ -177,8 +177,21 @@ service cloud.firestore {
       // The copied fields must be the real ones of the package and the shop.
       allow create: if isCustomer() && isValidReservation(reservationId, request.resource.data);
 
-      // Cancelling (K11) and "collected" (H6) come later; until then nobody changes a reservation.
-      allow update, delete: if false;
+      // H6: the merchant of the shop hands the order over and marks it as collected. Only a reservation that is
+      // still "reserved" can change, only to "collected", only by the shop it is for, and only together with the
+      // pick-up code of that reservation (collectedWithCode): the merchant has to have checked the code. Nothing
+      // else may change, and the time is the time of the server.
+      allow update: if isMerchant()
+                    && resource.data.storeId == request.auth.uid
+                    && resource.data.status == 'reserved'
+                    && request.resource.data.status == 'collected'
+                    && request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['status', 'collectedAt', 'collectedWithCode'])
+                    && request.resource.data.collectedWithCode == resource.data.pickupCode
+                    && request.resource.data.collectedAt == request.time;
+
+      // Cancelling (K11) comes later; until then nobody else changes a reservation, and nobody deletes one.
+      allow delete: if false;
     }
 
     function isValidReservation(reservationId, data) {

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -55,6 +57,7 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     onNewPackage: () -> Unit,
     onOpenReservations: (String) -> Unit,
+    onPickup: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -72,6 +75,7 @@ fun TodayScreen(
         onNewPackage = onNewPackage,
         onVisibleChange = viewModel::onVisibleChange,
         onOpenReservations = onOpenReservations,
+        onPickup = onPickup,
         onRetry = viewModel::startListening,
         onLogout = onLogout,
         modifier = modifier
@@ -86,6 +90,7 @@ private fun TodayContent(
     onNewPackage: () -> Unit,
     onVisibleChange: (String, Boolean) -> Unit,
     onOpenReservations: (String) -> Unit,
+    onPickup: () -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
@@ -131,6 +136,14 @@ private fun TodayContent(
                     onLogout = onLogout,
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp)
                 )
+            }
+
+            // H6: a customer is at the counter with a code or a QR code.
+            Button(
+                onClick = onPickup,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp).heightIn(min = 52.dp)
+            ) {
+                Text(stringResource(R.string.pickup_open), style = MaterialTheme.typography.labelLarge)
             }
 
             Row(
@@ -284,7 +297,7 @@ private fun TodayContentPreview() {
         TodayContent(
             shopName = "Bakkerij Mertens",
             state = TodayUiState(isLoading = false, packages = previewPackages),
-            onNewPackage = {}, onVisibleChange = { _, _ -> }, onOpenReservations = {}, onRetry = {}, onLogout = {}
+            onNewPackage = {}, onVisibleChange = { _, _ -> }, onOpenReservations = {}, onPickup = {}, onRetry = {}, onLogout = {}
         )
     }
 }
