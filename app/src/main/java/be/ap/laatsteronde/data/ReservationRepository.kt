@@ -7,6 +7,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -31,7 +32,24 @@ interface ReservationRepository {
 
     /** The reservations at the shop of the signed-in merchant with a pick-up on [date]. Realtime (H5). */
     fun shopReservationsOn(date: String): Flow<List<CachedReservation>>
+
+    /**
+     * Every reservation at the shop of the signed-in merchant with this pick-up [code], whatever its status (H6).
+     * It asks the server: from the copy on the phone "nothing found" could just mean "not here yet". Throws the
+     * Firebase exception when there is no connection.
+     */
+    suspend fun reservationsWithCode(code: String): List<CachedReservation>
+
+    /**
+     * The merchant handed the order over (H6): marks all [reservations] as collected, in one transaction (all or nothing),
+     * together with their pick-up code, which the rules check. Throws [ReservationChangedException] when one of them is no
+     * longer "reserved", and the Firebase exception when it fails or there is no connection.
+     */
+    suspend fun markCollected(reservations: List<CachedReservation>)
 }
+
+/** A reservation was cancelled or collected by someone else while the merchant was looking at it. */
+class ReservationChangedException : Exception("A reservation is no longer reserved")
 
 /** All Firebase and Room code for reservations lives here. */
 class FirebaseReservationRepository(
@@ -108,6 +126,36 @@ class FirebaseReservationRepository(
             .whereEqualTo("pickupDate", date)
             .snapshots()
             .map { snapshot -> snapshot.documents.mapNotNull { it.toReservation() } }
+
+    override suspend fun reservationsWithCode(code: String): List<CachedReservation> {
+        val snapshot = firestore.collection(RESERVATIONS)
+            .whereEqualTo("storeId", signedInUid())
+            .whereEqualTo("pickupCode", code)
+            .get(Source.SERVER)
+            .await()
+        return snapshot.documents.mapNotNull { it.toReservation() }
+    }
+
+    override suspend fun markCollected(reservations: List<CachedReservation>) {
+        // A transaction, so that without internet it fails at once and does not wait in the queue, and so that
+        // nobody can cancel one of them between looking and writing.
+        firestore.runTransaction { transaction ->
+            val references = reservations.map { firestore.collection(RESERVATIONS).document(it.id) }
+            val current = references.map { transaction.get(it) }
+            if (current.any { it.getString("status") != CachedReservation.RESERVED }) throw ReservationChangedException()
+            reservations.zip(references).forEach { (reservation, reference) ->
+                transaction.update(
+                    reference,
+                    mapOf(
+                        "status" to CachedReservation.COLLECTED,
+                        "collectedAt" to FieldValue.serverTimestamp(),
+                        "collectedWithCode" to reservation.pickupCode
+                    )
+                )
+            }
+            null
+        }.await()
+    }
 
     private fun CachedReservation.toFirestore(): Map<String, Any> = mapOf(
         "customerId" to customerId,

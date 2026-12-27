@@ -31,6 +31,28 @@ class FakeReservationRepository : ReservationRepository {
         syncError?.let { error -> flow { throw error } } ?: offline
 
     override fun shopReservationsOn(date: String): Flow<List<CachedReservation>> = shopReservations.map { it }
+
+    /** What the shop has with a code, for H6; [codeError] makes the lookup fail like Firestore without internet. */
+    var withCode: List<CachedReservation> = emptyList()
+    var codeError: Exception? = null
+    var lookupHangs = false
+    val codeLookups = mutableListOf<String>()
+    var collectError: Exception? = null
+    var collectHangs = false
+    val collected = mutableListOf<List<CachedReservation>>()
+
+    override suspend fun reservationsWithCode(code: String): List<CachedReservation> {
+        codeLookups += code
+        if (lookupHangs) awaitCancellation()
+        codeError?.let { throw it }
+        return withCode
+    }
+
+    override suspend fun markCollected(reservations: List<CachedReservation>) {
+        if (collectHangs) awaitCancellation()
+        collectError?.let { throw it }
+        collected += reservations
+    }
 }
 
 fun reservation(
