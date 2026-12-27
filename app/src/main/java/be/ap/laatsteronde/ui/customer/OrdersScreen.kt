@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,7 +79,15 @@ fun OrdersScreen(viewModel: OrdersViewModel, onLogout: () -> Unit) {
                 }
                 if (state.past.isNotEmpty()) {
                     Text(stringResource(R.string.orders_past), style = MaterialTheme.typography.titleLarge)
-                    state.past.forEach { PastOrderCard(it) }
+                    state.visiblePast.forEach { PastOrderCard(it) }
+                    if (state.hiddenPastCount > 0) {
+                        OutlinedButton(
+                            onClick = viewModel::showMorePast,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(R.string.orders_show_more, state.hiddenPastCount))
+                        }
+                    }
                 }
             }
         }
