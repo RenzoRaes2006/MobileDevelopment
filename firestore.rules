@@ -137,6 +137,34 @@ service cloud.firestore {
              && request.resource.data.quantity >= 0;
     }
 
+    // Helper (K11): true when a customer raises a package again together with the cancelling of exactly one reservation
+    // of theirs that was still "reserved". It is the mirror image of isReservingFrom: the reservation exists now with the
+    // status "reserved", and afterwards (in the same transaction) with the status "cancelled"; it is for this package and
+    // this customer; and the number goes up by exactly what it had reserved. The reservation cannot be used a second
+    // time, because it is no longer "reserved" after the first.
+    function isRestoringTo(packageId) {
+      let id = request.resource.data.lastReservationId;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity', 'lastReservationId'])
+             && exists(reservationPath(id))
+             && get(reservationPath(id)).data.status == 'reserved'
+             && getAfter(reservationPath(id)).data.status == 'cancelled'
+             && getAfter(reservationPath(id)).data.customerId == request.auth.uid
+             && getAfter(reservationPath(id)).data.bagId == packageId
+             && request.resource.data.quantity == resource.data.quantity + getAfter(reservationPath(id)).data.quantity
+             && request.resource.data.quantity <= 999;
+    }
+
+    // Helper (K11): the start of the pick-up window of a reservation as a time. The window is written in the time of
+    // Belgium ("2026-11-25", "18:00"); a Timestamp is in UTC, and Belgium is 1 hour ahead of UTC in winter and 2 hours in
+    // summer. The summer months (April to September) are taken as summer: in the weeks around the changes of the clock
+    // this is up to an hour off, which is the same difference as between a customer and a clock that is not exact.
+    function pickupStart(data) {
+      let month = int(data.pickupDate[5:7]);
+      let hoursAhead = (month >= 4 && month <= 9) ? 2 : 1;
+      return timestamp.date(int(data.pickupDate[0:4]), month, int(data.pickupDate[8:10]))
+             + duration.value(int(data.pickupFrom[0:2]) * 60 + int(data.pickupFrom[3:5]) - hoursAhead * 60, 'm');
+    }
+
     // Packages: one document per package, with the uid of the merchant as ownerId (and shopId,
     // because the shop of a merchant is stored under their uid).
     match /packages/{packageId} {
@@ -163,8 +191,9 @@ service cloud.firestore {
 
       allow delete: if isMerchant() && resource.data.ownerId == request.auth.uid;
 
-      // A customer may only lower the number, and only by reserving (K8).
+      // A customer may only lower the number, and only by reserving (K8), and raise it again, and only by cancelling (K11).
       allow update: if isCustomer() && isReservingFrom(packageId);
+      allow update: if isCustomer() && isRestoringTo(packageId);
     }
 
     // Reservations (K8): made by a customer, in the same transaction that lowers the package.
@@ -190,7 +219,23 @@ service cloud.firestore {
                     && request.resource.data.collectedWithCode == resource.data.pickupCode
                     && request.resource.data.collectedAt == request.time;
 
-      // Cancelling (K11) comes later; until then nobody else changes a reservation, and nobody deletes one.
+      // K11: the customer cancels their own reservation, as long as the pick-up window has not begun. Only from
+      // "reserved" to "cancelled", nothing else changes, with the time of the server, and in the same transaction the
+      // package gets back the packages that were reserved (when the package still exists: a merchant may have deleted it).
+      allow update: if isCustomer()
+                    && resource.data.customerId == request.auth.uid
+                    && resource.data.status == 'reserved'
+                    && request.resource.data.status == 'cancelled'
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt'])
+                    && request.resource.data.cancelledAt == request.time
+                    && request.time < pickupStart(resource.data)
+                    && (!exists(/databases/$(database)/documents/packages/$(resource.data.bagId))
+                        || (existsAfter(/databases/$(database)/documents/packages/$(resource.data.bagId))
+                            && getAfter(/databases/$(database)/documents/packages/$(resource.data.bagId)).data.lastReservationId == reservationId
+                            && getAfter(/databases/$(database)/documents/packages/$(resource.data.bagId)).data.quantity
+                               == get(/databases/$(database)/documents/packages/$(resource.data.bagId)).data.quantity + resource.data.quantity));
+
+      // Nobody deletes a reservation.
       allow delete: if false;
     }
 
