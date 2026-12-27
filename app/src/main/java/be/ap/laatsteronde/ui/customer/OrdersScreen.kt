@@ -161,7 +161,7 @@ private fun ActiveOrderCard(order: OrderGroup, onCancel: (OrderLine) -> Unit) {
                 color = Color.White
             )
             Text(
-                text = stringResource(R.string.customer_package_window, line.pickupFrom, line.pickupTo),
+                text = pickupWindowText(line.pickupDate, line.pickupFrom, line.pickupTo),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White
             )

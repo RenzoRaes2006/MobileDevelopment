@@ -84,6 +84,15 @@ fun groupOrders(orders: List<CachedReservation>): List<OrderGroup> =
 fun pickupCodeForNewReservation(waiting: List<String>, newCode: () -> String): String =
     waiting.filter { it.isNotBlank() }.minOrNull() ?: newCode()
 
+/** The pick-up window of an order as text: "Vandaag 18:00 – 19:30", or the day for another day: "za 15 jun · 18:00 – 19:30". */
+@androidx.compose.runtime.Composable
+fun pickupWindowText(date: String, from: String, to: String): String =
+    if (date == be.ap.laatsteronde.ui.merchant.todayAsText()) {
+        androidx.compose.ui.res.stringResource(be.ap.laatsteronde.R.string.customer_package_window, from, to)
+    } else {
+        androidx.compose.ui.res.stringResource(be.ap.laatsteronde.R.string.order_window_other_day, formatOrderDate(date), from, to)
+    }
+
 /**
  * True while a customer may still cancel this line (K11): the pick-up window has not begun. [today] is "yyyy-MM-dd" and
  * [now] "HH:mm", which sort in the right order as text. From the start of the window on the merchant counts on the package.

@@ -103,6 +103,7 @@
     <string name="orders_active">Actief</string>
     <string name="orders_past">Vroeger</string>
     <string name="order_line_title">%1$d× %2$s</string>
+    <string name="order_window_other_day">%1$s · %2$s – %3$s</string>
     <string name="order_cancel">Annuleren</string>
     <string name="order_cancel_title">Bestelling annuleren?</string>
     <string name="order_cancel_message">%1$s annuleren? Het pakket komt weer beschikbaar voor andere klanten.</string>
