@@ -42,6 +42,7 @@ object Routes {
     const val CUSTOMER_HOME = "customer_home"
     const val MERCHANT_HOME = "merchant_home"
     const val NEW_PACKAGE = "new_package"
+    const val EDIT_PACKAGE = "edit_package/{packageId}"
     const val PICKUP = "pickup"
     const val PACKAGE_DETAIL = "package_detail/{packageId}"
 
@@ -49,6 +50,7 @@ object Routes {
     const val PACKAGE_RESERVATIONS = "package_reservations/{packageId}"
 
     fun ticket(reservationId: String) = "ticket/$reservationId"
+    fun editPackage(packageId: String) = "edit_package/$packageId"
     fun packageReservations(packageId: String) = "package_reservations/$packageId"
 
     /** The route of the detail of one package, with its id filled in. */
@@ -163,8 +165,16 @@ fun AppNavigation(
                 onNewPackage = { navController.navigate(Routes.NEW_PACKAGE) },
                 onOpenReservations = { navController.navigate(Routes.packageReservations(it)) },
                 onPickup = { navController.navigate(Routes.PICKUP) },
+                onEditPackage = { navController.navigate(Routes.editPackage(it)) },
                 onLogout = { logout(navController, sessionViewModel) }
             )
+        }
+        composable(
+            route = Routes.EDIT_PACKAGE,
+            arguments = listOf(navArgument("packageId") { type = NavType.StringType })
+        ) {
+            // The same form as for a new package: the ViewModel reads "packageId" and fills the fields (H7).
+            NewPackageScreen(onDone = { navController.popBackStack() })
         }
         composable(Routes.PICKUP) {
             PickupScreen(

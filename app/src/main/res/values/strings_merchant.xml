@@ -43,6 +43,13 @@
 
     <!-- Nieuw pakket (Figma "Pakket aanmaken", H3), with the photo (Camera, Galerij, H4). -->
     <string name="package_new_title">Nieuw pakket</string>
+    <string name="package_edit_title">Pakket aanpassen</string>
+    <string name="package_button_save_changes">Wijzigingen opslaan</string>
+    <string name="package_edit_notice">Wie dit pakket al reserveerde, houdt de prijs, de titel en het ophaaluur van het moment van reserveren.</string>
+    <string name="package_edit_quantity_hint">Dit is wat nog beschikbaar is; wat al gereserveerd is staat daar los van.</string>
+    <string name="package_edit_button">Aanpassen</string>
+    <string name="error_package_not_found">Dit pakket bestaat niet meer.</string>
+    <string name="package_edit_retry">Opnieuw proberen</string>
     <string name="package_close">Sluiten</string>
     <string name="package_label_photo">Foto</string>
     <string name="package_photo_none">Nog geen foto gekozen</string>
