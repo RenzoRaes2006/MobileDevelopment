@@ -8,6 +8,8 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 - G1: de foutmelding bij "Nieuw pakket" staat nu boven de knop en is altijd volledig zichtbaar. Bij een fout in een veld scrolt het formulier naar de eerste fout
 - G3: laadindicator op de kaart van de klant en bij de reservaties van een pakket. "Nog geen reservaties" staat er pas nadat de lijst gelezen is zonder fout
 - Alles opnieuw getest op de emulator (offline herstarten als klant en handelaar, formulier met fouten, kaart, reservaties) en 262 unit tests slagen
+- K12 favorieten: het hartje op de pakketkaart en het detail markeert de winkel van het pakket (pakketten verdwijnen elke dag, een winkel blijft). Het tabblad Favorieten toont de bewaarde winkels met "N pakketten nu beschikbaar" en werkt offline; een tik op de kaart opent het dichtstbijzijnde pakket, het hartje haalt de favoriet weg. Bewaard in Room (`FavoriteShop`, `FavoriteStore`) met de sleutel klant + winkel, zodat twee accounts op één telefoon elk hun eigen favorieten houden
+- Echte Room-migratie van versie 3 naar 4 (`MIGRATION_3_4`, geen wissen meer): getest met een instrumented test op de emulator en met een echte upgrade van de oude app, waarbij de bestellingen bleven staan en de tabel `favorite_shop` erbij kwam. Het hartje schakelt in één transactie, dus snel tikken eindigt altijd goed (270 unit tests en 6 instrumented tests slagen)
 
 ## Problemen / niet gelukt
 - (nog in te vullen)
@@ -15,7 +17,7 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 ## Tegen volgende week (16/12)
 
 ### Must (eerst)
-- [ ] K12 favorieten: hartje op het detail en de pakketkaart, lokaal in Room (`FavoriteStore`), eigen tabblad. Met een echte Room-migratie (versie 3 naar 4), zodat favorieten niet gewist worden
+- [x] K12 favorieten: hartje op het detail en de pakketkaart, lokaal in Room (`FavoriteStore`), eigen tabblad. Met een echte Room-migratie (versie 3 naar 4), zodat favorieten niet gewist worden
 - [x] G1: "Ontdekken" zegt het als de lijst zonder internet komt
 - [x] G1: opstarten zonder internet logt de gebruiker niet meer uit
 - [x] G1: de foutmelding bij "Nieuw pakket" is volledig zichtbaar
