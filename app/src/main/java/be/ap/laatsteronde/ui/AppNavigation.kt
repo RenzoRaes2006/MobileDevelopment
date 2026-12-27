@@ -22,6 +22,7 @@ import be.ap.laatsteronde.ui.auth.LoginScreen
 import be.ap.laatsteronde.ui.auth.RegisterScreen
 import be.ap.laatsteronde.ui.customer.CustomerHomeScreen
 import be.ap.laatsteronde.ui.customer.CustomerPackagesViewModel
+import be.ap.laatsteronde.ui.customer.FavoritesViewModel
 import be.ap.laatsteronde.ui.customer.OrdersViewModel
 import be.ap.laatsteronde.ui.customer.PackageDetailScreen
 import be.ap.laatsteronde.ui.customer.ReserveViewModel
@@ -118,9 +119,18 @@ fun AppNavigation(
                 viewModelStoreOwner = homeEntry,
                 factory = CustomerPackagesViewModel.factory()
             )
+            // The heart is the same one as on Ontdekken and in the tab Favorieten: one ViewModel for the customer home.
+            val favoritesViewModel: FavoritesViewModel = viewModel(
+                viewModelStoreOwner = homeEntry,
+                factory = FavoritesViewModel.factory(LocalContext.current)
+            )
+            val favoritesState by favoritesViewModel.uiState.collectAsStateWithLifecycle()
+            val shopId = packagesViewModel.uiState.collectAsStateWithLifecycle().value.offerWithId(packageId)?.shop?.ownerId
             PackageDetailScreen(
                 packageId = packageId,
                 viewModel = packagesViewModel,
+                isFavorite = shopId != null && favoritesState.isFavorite(shopId),
+                onToggleFavorite = favoritesViewModel::onToggle,
                 reserveViewModel = viewModel(factory = ReserveViewModel.factory(LocalContext.current)),
                 // The detail leaves the back stack: "back" on the ticket goes to the list.
                 onReserved = { navController.navigateAndClear(Routes.ticket(it), from = Routes.PACKAGE_DETAIL) },
