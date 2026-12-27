@@ -30,6 +30,8 @@ import be.ap.laatsteronde.ui.customer.TicketScreen
 import be.ap.laatsteronde.ui.merchant.MerchantHomeScreen
 import be.ap.laatsteronde.ui.merchant.NewPackageScreen
 import be.ap.laatsteronde.ui.merchant.PackageReservationsScreen
+import be.ap.laatsteronde.ui.merchant.PickupScreen
+import be.ap.laatsteronde.ui.merchant.PickupViewModel
 import be.ap.laatsteronde.ui.merchant.TodayViewModel
 
 /** Route names of all screens. */
@@ -40,6 +42,7 @@ object Routes {
     const val CUSTOMER_HOME = "customer_home"
     const val MERCHANT_HOME = "merchant_home"
     const val NEW_PACKAGE = "new_package"
+    const val PICKUP = "pickup"
     const val PACKAGE_DETAIL = "package_detail/{packageId}"
 
     const val TICKET = "ticket/{reservationId}"
@@ -159,7 +162,14 @@ fun AppNavigation(
             MerchantHomeScreen(
                 onNewPackage = { navController.navigate(Routes.NEW_PACKAGE) },
                 onOpenReservations = { navController.navigate(Routes.packageReservations(it)) },
+                onPickup = { navController.navigate(Routes.PICKUP) },
                 onLogout = { logout(navController, sessionViewModel) }
+            )
+        }
+        composable(Routes.PICKUP) {
+            PickupScreen(
+                viewModel = viewModel(factory = PickupViewModel.factory(LocalContext.current)),
+                onBack = { navController.popBackStack() }
             )
         }
         composable(
