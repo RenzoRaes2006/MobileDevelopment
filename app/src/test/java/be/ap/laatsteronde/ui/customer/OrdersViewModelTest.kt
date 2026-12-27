@@ -11,7 +11,10 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import be.ap.laatsteronde.ui.merchant.SAVE_TIMEOUT_MILLIS
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -21,8 +24,10 @@ class OrdersViewModelTest {
 
     private val repository = FakeReservationRepository()
 
+    private val dispatcher = UnconfinedTestDispatcher()
+
     @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After
     fun tearDown() = Dispatchers.resetMain()
@@ -139,6 +144,150 @@ class OrdersViewModelTest {
 
         assertEquals(listOf("b"), viewModel.uiState.value.activeGroups.single().reservationIds)
         assertEquals(null, viewModel.uiState.value.groupWithReservation("a"))
+    }
+
+    // --- cancelling (K11) ---
+
+    private fun cancelFixture(): OrdersViewModel {
+        repository.orders.value = listOf(reservation("a", bagId = "1"), reservation("b", bagId = "2"))
+        return viewModel().also { it.startSync() }
+    }
+
+    private fun OrdersViewModel.lineOf(bagId: String) =
+        uiState.value.activeGroups.single().lines.first { it.bagId == bagId }
+
+    @Test
+    fun askingToCancel_opensTheQuestion_andDoesNotCancelYet() {
+        val viewModel = cancelFixture()
+
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        assertEquals("1", viewModel.uiState.value.cancelling?.bagId)
+        assertTrue(repository.cancelled.isEmpty())
+    }
+
+    @Test
+    fun keeping_closesTheQuestion_withoutCancelling() {
+        val viewModel = cancelFixture()
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        viewModel.dismissCancel()
+
+        assertNull(viewModel.uiState.value.cancelling)
+        assertTrue(repository.cancelled.isEmpty())
+    }
+
+    @Test
+    fun confirming_cancelsOnlyTheReservationsOfThatLine() {
+        val viewModel = cancelFixture()
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        viewModel.confirmCancel()
+
+        assertEquals(listOf(listOf("a")), repository.cancelled.map { list -> list.map { it.id } })
+        assertNull(viewModel.uiState.value.cancelling)
+        assertFalse(viewModel.uiState.value.isCancelling)
+        assertNull(viewModel.uiState.value.cancelErrorMessage)
+        // The other package stays in the order; the cancelled one is gone from the active ones.
+        assertEquals(listOf("b"), viewModel.uiState.value.activeGroups.single().reservationIds)
+    }
+
+    @Test
+    fun cancellingTheOnlyLine_movesTheOrderToThePast() {
+        repository.orders.value = listOf(reservation("a"))
+        val viewModel = viewModel()
+        viewModel.startSync()
+        viewModel.askCancel(viewModel.uiState.value.activeGroups.single().lines.single())
+
+        viewModel.confirmCancel()
+
+        assertTrue(viewModel.uiState.value.activeGroups.isEmpty())
+        assertEquals(listOf("a"), viewModel.uiState.value.past.map { it.id })
+        assertEquals(CachedReservation.CANCELLED, viewModel.uiState.value.past.single().status)
+    }
+
+    @Test
+    fun aLineOfTwoReservations_cancelsBoth() {
+        repository.orders.value = listOf(reservation("a", bagId = "1"), reservation("b", bagId = "1"))
+        val viewModel = viewModel()
+        viewModel.startSync()
+        viewModel.askCancel(viewModel.uiState.value.activeGroups.single().lines.single())
+
+        viewModel.confirmCancel()
+
+        assertEquals(listOf("a", "b"), repository.cancelled.single().map { it.id })
+    }
+
+    @Test
+    fun confirmingWithoutAQuestion_doesNothing() {
+        val viewModel = cancelFixture()
+
+        viewModel.confirmCancel()
+
+        assertTrue(repository.cancelled.isEmpty())
+    }
+
+    @Test
+    fun withoutInternet_theOrderStays_andItSaysNoInternet() {
+        val viewModel = cancelFixture()
+        repository.cancelError = FirebaseNetworkException("offline")
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        viewModel.confirmCancel()
+
+        assertEquals(R.string.error_no_internet, viewModel.uiState.value.cancelErrorMessage)
+        assertEquals(2, viewModel.uiState.value.active.size)
+        assertNull(viewModel.uiState.value.cancelling)
+        assertFalse(viewModel.uiState.value.isCancelling)
+    }
+
+    @Test
+    fun aCancelThatNeverFinishes_endsWithNoInternet() {
+        val viewModel = cancelFixture()
+        repository.cancelHangs = true
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        viewModel.confirmCancel()
+        assertTrue(viewModel.uiState.value.isCancelling)
+        dispatcher.scheduler.advanceTimeBy(SAVE_TIMEOUT_MILLIS + 1)
+
+        assertEquals(R.string.error_no_internet, viewModel.uiState.value.cancelErrorMessage)
+        assertFalse(viewModel.uiState.value.isCancelling)
+    }
+
+    @Test
+    fun whenTheOrderWasCollectedMeanwhile_itSaysSo() {
+        val viewModel = cancelFixture()
+        repository.cancelError = be.ap.laatsteronde.data.ReservationChangedException()
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        viewModel.confirmCancel()
+
+        assertEquals(R.string.error_cancel_changed, viewModel.uiState.value.cancelErrorMessage)
+        assertNull(viewModel.uiState.value.cancelling)
+    }
+
+    @Test
+    fun anotherError_showsTheCancelFailedMessage() {
+        val viewModel = cancelFixture()
+        repository.cancelError = IllegalStateException("boom")
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        viewModel.confirmCancel()
+
+        assertEquals(R.string.error_cancel_failed, viewModel.uiState.value.cancelErrorMessage)
+    }
+
+    @Test
+    fun askingAgain_clearsTheOldMessage() {
+        val viewModel = cancelFixture()
+        repository.cancelError = IllegalStateException("boom")
+        viewModel.askCancel(viewModel.lineOf("1"))
+        viewModel.confirmCancel()
+
+        viewModel.askCancel(viewModel.lineOf("1"))
+
+        assertNull(viewModel.uiState.value.cancelErrorMessage)
     }
 
     @Test

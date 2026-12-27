@@ -112,4 +112,42 @@ class OrderGroupsTest {
         assertEquals("ABC234", pickupCodeForNewReservation(listOf("XYZ789", "ABC234")) { "NEW234" })
         assertEquals("ABC234", pickupCodeForNewReservation(listOf("ABC234", "XYZ789")) { "NEW234" })
     }
+
+    // --- canCancel (K11) ---
+
+    private fun line(date: String = "2026-11-25", from: String = "18:00") = OrderLine(
+        bagId = "bag-1", title = "Brood", quantity = 1, priceCents = 400, pickupDate = date,
+        pickupFrom = from, pickupTo = "19:30", reservationIds = listOf("a")
+    )
+
+    @Test
+    fun canCancel_untilTheWindowBegins() {
+        assertTrue(canCancel(line(), today = "2026-11-25", now = "12:00"))
+        assertTrue(canCancel(line(), today = "2026-11-25", now = "17:59"))
+    }
+
+    @Test
+    fun canCancel_notFromTheStartOfTheWindow() {
+        assertEquals(false, canCancel(line(), today = "2026-11-25", now = "18:00"))
+        assertEquals(false, canCancel(line(), today = "2026-11-25", now = "18:30"))
+        assertEquals(false, canCancel(line(), today = "2026-11-25", now = "23:59"))
+    }
+
+    @Test
+    fun canCancel_aDayInTheFuture_isAlwaysPossible() {
+        assertTrue(canCancel(line(date = "2026-11-26", from = "00:00"), today = "2026-11-25", now = "23:59"))
+    }
+
+    @Test
+    fun canCancel_aDayInThePast_isNotPossible() {
+        assertEquals(false, canCancel(line(date = "2026-11-24", from = "23:00"), today = "2026-11-25", now = "00:01"))
+    }
+
+    @Test
+    fun theLines_knowTheirReservations_soCancellingTouchesAllOfThem() {
+        val group = groupOrders(listOf(order("a", quantity = 1), order("b", quantity = 2))).single()
+
+        assertEquals(listOf("a", "b"), group.lines.single().reservationIds)
+        assertEquals("2026-11-25", group.lines.single().pickupDate)
+    }
 }

@@ -38,6 +38,15 @@ interface ReservationRepository {
     fun shopReservationsOn(date: String): Flow<List<CachedReservation>>
 
     /**
+     * The customer cancels these reservations (K11): each one becomes "cancelled" and its package gets the reserved
+     * number back, in one transaction per reservation (all or nothing for that one). They go one by one: when one fails,
+     * the earlier ones stay cancelled and the rest is not touched. Throws [ReservationChangedException] when a reservation
+     * is no longer "reserved" (collected or cancelled meanwhile), and the Firebase exception when it fails, also
+     * without internet (a transaction needs the server).
+     */
+    suspend fun cancel(reservations: List<CachedReservation>)
+
+    /**
      * Every reservation at the shop of the signed-in merchant with this pick-up [code], whatever its status (H6).
      * It asks the server: from the copy on the phone "nothing found" could just mean "not here yet". Throws the
      * Firebase exception when there is no connection.
@@ -159,6 +168,39 @@ class FirebaseReservationRepository(
             .whereEqualTo("pickupDate", date)
             .snapshots()
             .map { snapshot -> snapshot.documents.mapNotNull { it.toReservation() } }
+
+    override suspend fun cancel(reservations: List<CachedReservation>) {
+        val customerId = signedInUid()
+        for (reservation in reservations) {
+            val reservationReference = firestore.collection(RESERVATIONS).document(reservation.id)
+            val packageReference = firestore.collection(PACKAGES).document(reservation.bagId)
+            firestore.runTransaction { transaction ->
+                val current = transaction.get(reservationReference)
+                if (current.getString("status") != CachedReservation.RESERVED || current.getString("customerId") != customerId) {
+                    throw ReservationChangedException()
+                }
+                // Read before writing. The package can be gone (the merchant deleted it): then only the reservation changes.
+                val pack = transaction.get(packageReference)
+                val quantity = current.getLong("quantity") ?: 0L
+                transaction.update(
+                    reservationReference,
+                    mapOf("status" to CachedReservation.CANCELLED, "cancelledAt" to FieldValue.serverTimestamp())
+                )
+                if (pack.exists()) {
+                    transaction.update(
+                        packageReference,
+                        mapOf(
+                            "quantity" to (pack.getLong("quantity") ?: 0L) + quantity,
+                            "lastReservationId" to reservation.id
+                        )
+                    )
+                }
+                null
+            }.await()
+            // At once on the phone too, so the order is gone from the screen before the listener answers.
+            dao.setStatus(listOf(reservation.id), CachedReservation.CANCELLED)
+        }
+    }
 
     override suspend fun reservationsWithCode(code: String): List<CachedReservation> {
         val snapshot = firestore.collection(RESERVATIONS)

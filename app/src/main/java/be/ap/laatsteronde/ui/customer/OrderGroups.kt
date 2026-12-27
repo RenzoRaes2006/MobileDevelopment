@@ -9,8 +9,11 @@ data class OrderLine(
     val quantity: Int,
     /** The price of one, in cents. */
     val priceCents: Int,
+    val pickupDate: String,
     val pickupFrom: String,
-    val pickupTo: String
+    val pickupTo: String,
+    /** The reservations that make this line: cancelling the line cancels all of them. */
+    val reservationIds: List<String>
 )
 
 /**
@@ -48,8 +51,10 @@ fun orderLines(reservations: List<CachedReservation>): List<OrderLine> =
             title = first.bagTitle,
             quantity = sameBag.sumOf { it.quantity },
             priceCents = first.priceCents,
+            pickupDate = first.pickupDate,
             pickupFrom = sameBag.minOf { it.pickupFrom },
-            pickupTo = sameBag.maxOf { it.pickupTo }
+            pickupTo = sameBag.maxOf { it.pickupTo },
+            reservationIds = sameBag.map { it.id }
         )
     }
 
@@ -78,3 +83,19 @@ fun groupOrders(orders: List<CachedReservation>): List<OrderGroup> =
  */
 fun pickupCodeForNewReservation(waiting: List<String>, newCode: () -> String): String =
     waiting.filter { it.isNotBlank() }.minOrNull() ?: newCode()
+
+/** The pick-up window of an order as text: "Vandaag 18:00 – 19:30", or the day for another day: "za 15 jun · 18:00 – 19:30". */
+@androidx.compose.runtime.Composable
+fun pickupWindowText(date: String, from: String, to: String): String =
+    if (date == be.ap.laatsteronde.ui.merchant.todayAsText()) {
+        androidx.compose.ui.res.stringResource(be.ap.laatsteronde.R.string.customer_package_window, from, to)
+    } else {
+        androidx.compose.ui.res.stringResource(be.ap.laatsteronde.R.string.order_window_other_day, formatOrderDate(date), from, to)
+    }
+
+/**
+ * True while a customer may still cancel this line (K11): the pick-up window has not begun. [today] is "yyyy-MM-dd" and
+ * [now] "HH:mm", which sort in the right order as text. From the start of the window on the merchant counts on the package.
+ */
+fun canCancel(line: OrderLine, today: String, now: String): Boolean =
+    line.pickupDate > today || (line.pickupDate == today && line.pickupFrom > now)

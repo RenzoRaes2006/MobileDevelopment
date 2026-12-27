@@ -126,7 +126,7 @@ private fun TicketCard(order: OrderGroup) {
                 )
                 if (order.lines.size > 1) {
                     Text(
-                        text = stringResource(R.string.customer_package_window, line.pickupFrom, line.pickupTo),
+                        text = pickupWindowText(line.pickupDate, line.pickupFrom, line.pickupTo),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSoft
                     )

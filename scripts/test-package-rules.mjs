@@ -214,7 +214,8 @@ try {
   await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: false } })]);
   check('a hidden package cannot be reserved', await reserve(customer.token, newReservationId(), 0), false);
   await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: true } })]);
-  check('customer reserves the last one', await reserve(customer.token, newReservationId(), 0), true);
+  const lastId = newReservationId();
+  check('customer reserves the last one', await reserve(customer.token, lastId, 0), true);
   check('owner can switch a sold-out package off', await commit(merchant.token, [patchWrite(bagId, { visible: { booleanValue: false } })]), true);
 
   const readReservation = async (token) =>
@@ -266,6 +267,49 @@ try {
   check('the same reservation cannot be collected twice', await commit(merchant.token, [collectWrite(firstId)]), false);
   check('a collected reservation cannot go back to reserved', await commit(merchant.token, [collectWrite(firstId, { status: 'reserved' })]), false);
   check('the shop cannot delete a reservation', await commit(merchant.token, [{ delete: `${DOCS}/reservations/${firstId}` }]), false);
+
+  console.log('--- cancelling (K11)');
+  // A package for a day far ahead (summer, so the window of "18:00" begins at 16:00 UTC), so cancelling is still possible.
+  const futureBag = newId();
+  const futureDate = '2030-06-15';
+  await commit(merchant.token, [createWrite(futureBag, validFields(merchant.uid, { title: str('Annuleertest'), quantity: int(5), pickupDate: str(futureDate) }))]);
+  const futureReservation = (id, overrides = {}) => reservationWrite(id, { bagId: str(futureBag), bagTitle: str('Annuleertest'), pickupDate: str(futureDate), ...overrides });
+  const reserveFuture = (id, quantityLeft) => commit(customer.token, [futureReservation(id), patchWrite(futureBag, { quantity: int(quantityLeft), lastReservationId: str(id) })]);
+  const firstFuture = newReservationId();
+  const secondFuture = newReservationId();
+  check('customer reserves 1 of 5 for a day far ahead', await reserveFuture(firstFuture, 4), true);
+  check('customer reserves 1 more', await reserveFuture(secondFuture, 3), true);
+
+  const cancelWrite = (id, { extra = {}, serverTime = true, status = 'cancelled' } = {}) => ({
+    update: { name: `${DOCS}/reservations/${id}`, fields: { status: str(status), ...extra } },
+    updateMask: { fieldPaths: ['status', ...Object.keys(extra)] },
+    updateTransforms: serverTime ? [{ fieldPath: 'cancelledAt', setToServerValue: 'REQUEST_TIME' }] : [],
+    currentDocument: { exists: true }
+  });
+  const restore = (id, quantity) => patchWrite(futureBag, { quantity: int(quantity), lastReservationId: str(id) });
+  // The package now has 3 left; the first reservation was for 1 (the default of reservationWrite), so it must go to 4.
+  check('cancelling without giving the package its number back is refused', await commit(customer.token, [cancelWrite(firstFuture)]), false);
+  check('giving less back than was reserved is refused', await commit(customer.token, [cancelWrite(firstFuture), restore(firstFuture, 3)]), false);
+  check('giving more back than was reserved is refused', await commit(customer.token, [cancelWrite(firstFuture), restore(firstFuture, 5)]), false);
+  check('raising the number without cancelling is refused', await commit(customer.token, [restore(firstFuture, 4)]), false);
+  check('the merchant cannot cancel a reservation', await commit(merchant.token, [cancelWrite(firstFuture), restore(firstFuture, 4)]), false);
+  check('nobody signed in cannot cancel a reservation', await commit(null, [cancelWrite(firstFuture), restore(firstFuture, 4)]), false);
+  check('cancelling and changing the price at the same time is refused',
+    await commit(customer.token, [cancelWrite(firstFuture, { extra: { priceCents: int(1) } }), restore(firstFuture, 4)]), false);
+  check('a time of the client is refused',
+    await commit(customer.token, [cancelWrite(firstFuture, { serverTime: false, extra: { cancelledAt: { timestampValue: '2020-01-01T00:00:00Z' } } }), restore(firstFuture, 4)]), false);
+  check('a reservation cannot be changed to collected by the customer', await commit(customer.token, [cancelWrite(firstFuture, { status: 'collected' }), restore(firstFuture, 4)]), false);
+  check('a reservation of which the window has begun cannot be cancelled',
+    await commit(customer.token, [cancelWrite(lastId), patchWrite(bagId, { quantity: int(1), lastReservationId: str(lastId) })]), false);
+  check('the customer cancels a reservation before its window', await commit(customer.token, [cancelWrite(firstFuture), restore(firstFuture, 4)]), true);
+  check('the same reservation cannot be cancelled twice', await commit(customer.token, [cancelWrite(firstFuture), restore(firstFuture, 5)]), false);
+  check('a cancelled reservation cannot give its number back again', await commit(customer.token, [restore(firstFuture, 5)]), false);
+  check('the merchant cannot collect a cancelled reservation',
+    await commit(merchant.token, [{ update: { name: `${DOCS}/reservations/${firstFuture}`, fields: { status: str('collected'), collectedWithCode: str('ABC234') } },
+      updateMask: { fieldPaths: ['status', 'collectedWithCode'] }, updateTransforms: [{ fieldPath: 'collectedAt', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: true } }]), false);
+  check('the second reservation can be cancelled too', await commit(customer.token, [cancelWrite(secondFuture), restore(secondFuture, 5)]), true);
+  check('a package can be reserved again after cancelling', await reserveFuture(newReservationId(), 4), true);
+  check('a package without reservation cannot be given a higher number by a customer', await commit(customer.token, [patchWrite(futureBag, { quantity: int(5), lastReservationId: str('nothing') })]), false);
 
   console.log('--- delete');
   check('customer cannot delete a package', await commit(customer.token, [deleteWrite(mainId)]), false);

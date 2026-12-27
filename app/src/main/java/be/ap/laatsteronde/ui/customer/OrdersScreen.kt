@@ -16,6 +16,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.style.TextDecoration
+import be.ap.laatsteronde.ui.merchant.timeNowAsText
+import be.ap.laatsteronde.ui.merchant.todayAsText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -64,6 +73,10 @@ fun OrdersScreen(viewModel: OrdersViewModel, onLogout: () -> Unit) {
             OfflineBanner(text = stringResource(R.string.orders_offline))
         }
         state.errorMessage?.let { FieldError(it) }
+        state.cancelErrorMessage?.let { FieldError(it) }
+        state.cancelling?.let { line ->
+            CancelDialog(line, state.isCancelling, onConfirm = viewModel::confirmCancel, onDismiss = viewModel::dismissCancel)
+        }
 
         when {
             state.isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -75,7 +88,7 @@ fun OrdersScreen(viewModel: OrdersViewModel, onLogout: () -> Unit) {
             else -> {
                 if (state.activeGroups.isNotEmpty()) {
                     Text(stringResource(R.string.orders_active), style = MaterialTheme.typography.titleLarge)
-                    state.activeGroups.forEach { ActiveOrderCard(it) }
+                    state.activeGroups.forEach { ActiveOrderCard(it, onCancel = viewModel::askCancel) }
                 }
                 if (state.past.isNotEmpty()) {
                     Text(stringResource(R.string.orders_past), style = MaterialTheme.typography.titleLarge)
@@ -94,12 +107,33 @@ fun OrdersScreen(viewModel: OrdersViewModel, onLogout: () -> Unit) {
     }
 }
 
+/** "Bestelling annuleren?": the customer has to confirm; the packages become available again (K11). */
+@Composable
+private fun CancelDialog(line: OrderLine, isCancelling: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.order_cancel_title)) },
+        text = {
+            Text(stringResource(R.string.order_cancel_message, stringResource(R.string.order_line_title, line.quantity, line.title)))
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !isCancelling) {
+                if (isCancelling) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Text(stringResource(R.string.order_cancel_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isCancelling) { Text(stringResource(R.string.order_cancel_keep)) }
+        }
+    )
+}
+
 /**
  * The green ticket of an order that still has to be picked up, with the code. Packages that were reserved at the same
  * shop while the first was not collected are one order: one ticket with all the packages and one code.
  */
 @Composable
-private fun ActiveOrderCard(order: OrderGroup) {
+private fun ActiveOrderCard(order: OrderGroup, onCancel: (OrderLine) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -127,10 +161,27 @@ private fun ActiveOrderCard(order: OrderGroup) {
                 color = Color.White
             )
             Text(
-                text = stringResource(R.string.customer_package_window, line.pickupFrom, line.pickupTo),
+                text = pickupWindowText(line.pickupDate, line.pickupFrom, line.pickupTo),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White
             )
+            // K11: cancelling is possible until the window begins; after that the merchant counts on the package.
+            if (canCancel(line, todayAsText(), timeNowAsText())) {
+                TextButton(
+                    onClick = { onCancel(line) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 0.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.order_cancel), textDecoration = TextDecoration.Underline)
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.order_cancel_too_late),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.8f)
+                )
+            }
         }
         DashedDivider(modifier = Modifier.padding(vertical = 6.dp))
         Text(stringResource(R.string.ticket_code), style = MaterialTheme.typography.labelMedium, color = Color.White)
