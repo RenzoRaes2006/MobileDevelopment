@@ -106,6 +106,42 @@ class OrdersViewModelTest {
     }
 
     @Test
+    fun twoActiveOrdersWithTheSameCode_areOneGroupOnTheScreen() {
+        repository.orders.value = listOf(reservation("a", bagId = "1"), reservation("b", bagId = "2"))
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        val state = viewModel.uiState.value
+        assertEquals("both are still active orders", 2, state.active.size)
+        assertEquals(1, state.activeGroups.size)
+        assertEquals(listOf("a", "b"), state.activeGroups.single().reservationIds)
+        assertEquals(2, state.activeGroups.single().lines.size)
+    }
+
+    @Test
+    fun theTicket_findsTheWholeGroup_fromTheNewestReservation() {
+        repository.orders.value = listOf(reservation("a", bagId = "1"), reservation("b", bagId = "2"))
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        assertEquals(listOf("a", "b"), viewModel.uiState.value.groupWithReservation("b")?.reservationIds)
+        assertEquals(null, viewModel.uiState.value.groupWithReservation("unknown"))
+    }
+
+    @Test
+    fun aCollectedOrder_isNotPartOfTheActiveGroup() {
+        repository.orders.value = listOf(
+            reservation("a", bagId = "1", status = CachedReservation.COLLECTED),
+            reservation("b", bagId = "2")
+        )
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        assertEquals(listOf("b"), viewModel.uiState.value.activeGroups.single().reservationIds)
+        assertEquals(null, viewModel.uiState.value.groupWithReservation("a"))
+    }
+
+    @Test
     fun orders_areSplitInActiveAndPast() {
         val open = reservation("open")
         val over = reservation("over", to = "18:30")

@@ -2,6 +2,10 @@ package be.ap.laatsteronde.data
 
 import be.ap.laatsteronde.data.local.CachedReservation
 import be.ap.laatsteronde.data.local.ReservationDao
+import be.ap.laatsteronde.ui.customer.isActive
+import be.ap.laatsteronde.ui.customer.pickupCodeForNewReservation
+import be.ap.laatsteronde.ui.merchant.timeNowAsText
+import be.ap.laatsteronde.ui.merchant.todayAsText
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -64,6 +68,7 @@ class FirebaseReservationRepository(
     override suspend fun reserve(packageId: String, quantity: Int, storeName: String, storeAddress: String): String? {
         val customerId = signedInUid()
         val packageReference = firestore.collection(PACKAGES).document(packageId)
+        val pickupCode = codeForNewReservation(customerId, packageReference)
         // The id is made first: the package points to it, so the rules can check that both writes belong together.
         val reservationReference = firestore.collection(RESERVATIONS).document()
 
@@ -84,7 +89,7 @@ class FirebaseReservationRepository(
                 storeAddress = storeAddress,
                 quantity = quantity,
                 priceCents = pack.getLong("priceCents")?.toInt() ?: 0,
-                pickupCode = newPickupCode(),
+                pickupCode = pickupCode,
                 pickupDate = pack.getString("pickupDate").orEmpty(),
                 pickupFrom = pack.getString("pickupFrom").orEmpty(),
                 pickupTo = pack.getString("pickupTo").orEmpty(),
@@ -101,6 +106,34 @@ class FirebaseReservationRepository(
         // Save it on the phone at once, so the ticket is there before the listener answers.
         dao.save(listOf(reservation))
         return reservation.id
+    }
+
+    /**
+     * Two orders at the same shop on the same day are one order (the customer shows one ticket): when an order of this
+     * customer at the shop of this package is still waiting, the new reservation gets its pick-up code. Otherwise a new
+     * code. Looking is done before the transaction: if the order is collected in between, the merchant finds the
+     * collected one and the new one under the same code, and hands over only the new one.
+     */
+    private suspend fun codeForNewReservation(
+        customerId: String,
+        packageReference: com.google.firebase.firestore.DocumentReference
+    ): String {
+        val pack = packageReference.get().await()
+        val shopId = pack.getString("shopId")
+        val pickupDate = pack.getString("pickupDate")
+        if (shopId == null || pickupDate == null) return newPickupCode()
+        val waiting = firestore.collection(RESERVATIONS)
+            .whereEqualTo("customerId", customerId)
+            .whereEqualTo("storeId", shopId)
+            .whereEqualTo("pickupDate", pickupDate)
+            .whereEqualTo("status", CachedReservation.RESERVED)
+            .get()
+            .await()
+            .documents
+            .mapNotNull { it.toReservation() }
+            // An order whose window is over counts as past for the customer: it does not join a new one.
+            .filter { isActive(it, todayAsText(), timeNowAsText()) }
+        return pickupCodeForNewReservation(waiting.map { it.pickupCode }, ::newPickupCode)
     }
 
     override fun myOrders(): Flow<List<CachedReservation>> = dao.ordersOf(signedInUid())

@@ -37,6 +37,7 @@ import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.local.CachedReservation
 import be.ap.laatsteronde.ui.auth.FieldError
 import be.ap.laatsteronde.ui.customer.PickupCodeText
+import be.ap.laatsteronde.ui.customer.orderLines
 import be.ap.laatsteronde.ui.customer.formatOrderDate
 import be.ap.laatsteronde.ui.theme.CardBorder
 import com.journeyapps.barcodescanner.ScanContract
@@ -147,14 +148,15 @@ private fun ReadyCard(reservations: List<CachedReservation>, isConfirming: Boole
         Text(stringResource(R.string.pickup_ready_title), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary)
         PickupCodeText(reservations.first().pickupCode, color = MaterialTheme.colorScheme.onSurface, fontSize = 24)
-        reservations.forEach { reservation ->
+        // Packages of one order that were reserved one by one come as one line each (the same package: added up).
+        orderLines(reservations).forEach { line ->
             Column {
-                Text(reservation.bagTitle, style = MaterialTheme.typography.titleMedium)
+                Text(line.title, style = MaterialTheme.typography.titleMedium)
                 Text(
                     text = stringResource(
                         R.string.pickup_line,
-                        pluralStringResource(R.plurals.package_count, reservation.quantity, reservation.quantity),
-                        stringResource(R.string.customer_package_window, reservation.pickupFrom, reservation.pickupTo)
+                        pluralStringResource(R.plurals.package_count, line.quantity, line.quantity),
+                        stringResource(R.string.customer_package_window, line.pickupFrom, line.pickupTo)
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
