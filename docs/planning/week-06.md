@@ -11,6 +11,8 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 - K12 favorieten: het hartje op de pakketkaart en het detail markeert de winkel van het pakket (pakketten verdwijnen elke dag, een winkel blijft). Het tabblad Favorieten toont de bewaarde winkels met "N pakketten nu beschikbaar" en werkt offline; een tik op de kaart opent het dichtstbijzijnde pakket, het hartje haalt de favoriet weg. Bewaard in Room (`FavoriteShop`, `FavoriteStore`) met de sleutel klant + winkel, zodat twee accounts op één telefoon elk hun eigen favorieten houden
 - Echte Room-migratie van versie 3 naar 4 (`MIGRATION_3_4`, geen wissen meer): getest met een instrumented test op de emulator en met een echte upgrade van de oude app, waarbij de bestellingen bleven staan en de tabel `favorite_shop` erbij kwam. Het hartje schakelt in één transactie, dus snel tikken eindigt altijd goed (270 unit tests en 6 instrumented tests slagen)
 
+- G2 rotatie: alle schermen op de emulator gekanteld (staand, liggend, weer staand) en de zichtbare teksten vergeleken: login (ingetypte tekst), registreren (rol en velden), Ontdekken (filter, hartje), Kaart (winkelkaart open, verschoven kaart), pakketdetail (gekozen aantal), Bestellingen, Favorieten, Vandaag, Mijn winkel (bewerkte naam, open categoriemenu) en Nieuw pakket (ingevulde velden, open klok). Er ging nergens iets verloren. Aangepast voor de liggende stand: de reservatiebalk staat op één rij en de foto van het detail is lager; de winkelkaart op de kaart past nu helemaal (de balk erboven maakt plaats zolang de kaart open is); de kaart houdt positie en zoom bij het draaien (`MarkerMap`); het categoriemenu blijft open (`rememberSaveable`)
+
 ## Problemen / niet gelukt
 - (nog in te vullen)
 
@@ -21,7 +23,7 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 - [x] G1: "Ontdekken" zegt het als de lijst zonder internet komt
 - [x] G1: opstarten zonder internet logt de gebruiker niet meer uit
 - [x] G1: de foutmelding bij "Nieuw pakket" is volledig zichtbaar
-- [ ] G2: alle schermen draaien, ook de nieuwe
+- [x] G2: alle schermen draaien, ook de nieuwe
 - [x] G3: laadindicator op de kaart van de klant en bij de reservaties van een pakket
 
 ### Should (daarna)

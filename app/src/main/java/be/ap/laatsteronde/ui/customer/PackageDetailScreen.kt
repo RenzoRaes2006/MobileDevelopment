@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -185,7 +187,8 @@ private fun PackageDetailBody(offer: PackageOffer) {
             iconSize = 40.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(260.dp)
+                // A lower photo in landscape, so the price card is in view without scrolling far.
+                .height(if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) 150.dp else 260.dp)
         )
 
         // The card lies a little over the photo, as in the Figma.

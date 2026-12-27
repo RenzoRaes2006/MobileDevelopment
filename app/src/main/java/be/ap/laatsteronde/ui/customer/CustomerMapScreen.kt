@@ -1,5 +1,6 @@
 package be.ap.laatsteronde.ui.customer
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -44,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import be.ap.laatsteronde.R
@@ -87,10 +90,15 @@ fun CustomerMapScreen(
         status == LocationStatus.CHOSEN
     val showsPosition = status == LocationStatus.FOUND || status == LocationStatus.CHOSEN
 
+    // On a low screen (landscape) an open shop card would hide almost all of the map: the bar above the map
+    // gives its room to the map and the card as long as the card is open.
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val barVisible = !(landscape && selectedShop != null)
+
     // The bar and the button stand above the map and the map stops above the floating navigation bar,
     // so no button covers a part of the map (feedback of the lector).
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
+        if (barVisible) Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -129,14 +137,14 @@ fun CustomerMapScreen(
             location.blockedInSettings && canChoose -> R.string.location_blocked_notice
             else -> null
         }
-        if (notice != null) {
+        if (notice != null && barVisible) {
             LocationNotice(
                 text = stringResource(notice),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
             )
         }
 
-        if (canChoose) {
+        if (canChoose && barVisible) {
             HintChip(
                 text = stringResource(R.string.location_choose_hint),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
@@ -181,6 +189,7 @@ fun CustomerMapScreen(
                 ShopCard(
                     item = shop,
                     onOpenPackage = onOpenPackage,
+                    maxOffersHeight = if (landscape) 110.dp else 232.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(12.dp)
@@ -200,7 +209,12 @@ fun CustomerMapScreen(
  * Many offers scroll inside the card.
  */
 @Composable
-private fun ShopCard(item: ShopOffers, onOpenPackage: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun ShopCard(
+    item: ShopOffers,
+    onOpenPackage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    maxOffersHeight: Dp = 232.dp
+) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier = modifier
@@ -246,7 +260,7 @@ private fun ShopCard(item: ShopOffers, onOpenPackage: (String) -> Unit, modifier
         // The offers of this shop, each under a dashed line. With many offers this part scrolls.
         Column(
             modifier = Modifier
-                .heightIn(max = 232.dp)
+                .heightIn(max = maxOffersHeight)
                 .verticalScroll(rememberScrollState())
         ) {
             item.offers.forEach { offer ->
