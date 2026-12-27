@@ -37,6 +37,9 @@ class FakeReservationRepository : ReservationRepository {
     var codeError: Exception? = null
     var lookupHangs = false
     val codeLookups = mutableListOf<String>()
+    var cancelError: Exception? = null
+    var cancelHangs = false
+    val cancelled = mutableListOf<List<CachedReservation>>()
     var collectError: Exception? = null
     var collectHangs = false
     val collected = mutableListOf<List<CachedReservation>>()
@@ -46,6 +49,16 @@ class FakeReservationRepository : ReservationRepository {
         if (lookupHangs) awaitCancellation()
         codeError?.let { throw it }
         return withCode
+    }
+
+    override suspend fun cancel(reservations: List<CachedReservation>) {
+        if (cancelHangs) awaitCancellation()
+        cancelError?.let { throw it }
+        cancelled += reservations
+        // Like Room after a cancel: the orders on the phone change at once.
+        orders.value = orders.value.map { saved ->
+            if (reservations.any { it.id == saved.id }) saved.copy(status = CachedReservation.CANCELLED) else saved
+        }
     }
 
     override suspend fun markCollected(reservations: List<CachedReservation>) {

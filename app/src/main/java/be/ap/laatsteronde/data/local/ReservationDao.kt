@@ -17,6 +17,10 @@ interface ReservationDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(reservations: List<CachedReservation>)
 
+    /** Changes the status of some saved reservations, for example after one was cancelled (K11). */
+    @Query("UPDATE cached_reservation SET status = :status WHERE id IN (:ids)")
+    suspend fun setStatus(ids: List<String>, status: String)
+
     @Query("DELETE FROM cached_reservation WHERE customerId = :customerId")
     suspend fun deleteOf(customerId: String)
 

@@ -9,14 +9,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import be.ap.laatsteronde.R
 import be.ap.laatsteronde.data.FirebaseReservationRepository
+import be.ap.laatsteronde.data.ReservationChangedException
 import be.ap.laatsteronde.data.ReservationRepository
 import be.ap.laatsteronde.data.local.AppDatabase
 import be.ap.laatsteronde.data.local.CachedReservation
+import be.ap.laatsteronde.ui.merchant.SAVE_TIMEOUT_MILLIS
 import be.ap.laatsteronde.ui.merchant.shopErrorMessageFor
 import be.ap.laatsteronde.ui.merchant.timeNowAsText
 import be.ap.laatsteronde.ui.merchant.todayAsText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +44,11 @@ data class OrdersUiState(
     val past: List<CachedReservation> = emptyList(),
     val pastShown: Int = PAST_PAGE_SIZE,
     val isOffline: Boolean = false,
-    @StringRes val errorMessage: Int? = null
+    @StringRes val errorMessage: Int? = null,
+    /** The line that the customer is asked about ("Bestelling annuleren?"), or null. Kept here: it survives a rotation. */
+    val cancelling: OrderLine? = null,
+    val isCancelling: Boolean = false,
+    @StringRes val cancelErrorMessage: Int? = null
 ) {
     fun orderWithId(id: String): CachedReservation? = (active + past).firstOrNull { it.id == id }
 
@@ -96,6 +104,39 @@ class OrdersViewModel(
         val (active, past) = orders.partition { isActive(it, today(), currentTime()) }
         _uiState.update { it.copy(isLoading = false, active = active, activeGroups = groupOrders(active), past = past) }
     }
+
+    /** "Annuleren" was tapped on a line: ask first. */
+    fun askCancel(line: OrderLine) = _uiState.update { it.copy(cancelling = line, cancelErrorMessage = null) }
+
+    /** "Behouden": no cancelling after all. */
+    fun dismissCancel() = _uiState.update { if (it.isCancelling) it else it.copy(cancelling = null) }
+
+    /** "Ja, annuleer": cancels the reservations of the line and gives their packages back. */
+    fun confirmCancel() {
+        val line = _uiState.value.cancelling ?: return
+        if (_uiState.value.isCancelling) return
+        val reservations = _uiState.value.active.filter { it.id in line.reservationIds }
+        _uiState.update { it.copy(isCancelling = true, cancelErrorMessage = null) }
+        viewModelScope.launch {
+            try {
+                // A transaction needs the server: without internet this waits, so after a while we say so.
+                withTimeout(SAVE_TIMEOUT_MILLIS) { repository.cancel(reservations) }
+                _uiState.update { it.copy(isCancelling = false, cancelling = null) }
+            } catch (e: TimeoutCancellationException) {
+                // Must come before CancellationException, which this one is a kind of.
+                finishCancelWith(R.string.error_no_internet)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ReservationChangedException) {
+                finishCancelWith(R.string.error_cancel_changed)
+            } catch (e: Exception) {
+                finishCancelWith(shopErrorMessageFor(e, R.string.error_cancel_failed))
+            }
+        }
+    }
+
+    private fun finishCancelWith(@StringRes message: Int) =
+        _uiState.update { it.copy(isCancelling = false, cancelling = null, cancelErrorMessage = message) }
 
     /** "Toon meer": one more page of older orders. */
     fun showMorePast() = _uiState.update { it.copy(pastShown = it.pastShown + PAST_PAGE_SIZE) }
