@@ -39,6 +39,7 @@ fun MerchantHomeScreen(
     onNewPackage: () -> Unit,
     onOpenReservations: (String) -> Unit,
     onPickup: () -> Unit,
+    onEditPackage: (String) -> Unit,
     onLogout: () -> Unit,
     shopViewModel: ShopViewModel = viewModel(factory = ShopViewModel.factory(LocalContext.current)),
     todayViewModel: TodayViewModel = viewModel(factory = TodayViewModel.factory(LocalContext.current))
@@ -70,6 +71,7 @@ fun MerchantHomeScreen(
                     onOpenReservations = onOpenReservations,
                     onNewPackage = onNewPackage,
                     onPickup = onPickup,
+                    onEditPackage = onEditPackage,
                     onLogout = onLogout
                 )
                 MerchantTab.MY_SHOP -> MyShopScreen(viewModel = shopViewModel, onLogout = onLogout)

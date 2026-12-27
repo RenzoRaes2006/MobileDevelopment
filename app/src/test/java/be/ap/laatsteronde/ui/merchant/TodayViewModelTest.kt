@@ -58,6 +58,10 @@ class TodayViewModelTest {
 
         override suspend fun createPackage(details: PackageDetails) = Unit
 
+        override suspend fun packageById(packageId: String): FoodPackage? = null
+
+        override suspend fun updatePackage(packageId: String, details: PackageDetails, changeQuantity: Boolean) = Unit
+
         override suspend fun setVisible(packageId: String, visible: Boolean) {
             if (visibleHangs) awaitCancellation()
             visibleError?.let { throw it }

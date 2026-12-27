@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ fun TodayScreen(
     onNewPackage: () -> Unit,
     onOpenReservations: (String) -> Unit,
     onPickup: () -> Unit,
+    onEditPackage: (String) -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -76,6 +78,7 @@ fun TodayScreen(
         onVisibleChange = viewModel::onVisibleChange,
         onOpenReservations = onOpenReservations,
         onPickup = onPickup,
+        onEditPackage = onEditPackage,
         onRetry = viewModel::startListening,
         onLogout = onLogout,
         modifier = modifier
@@ -91,6 +94,7 @@ private fun TodayContent(
     onVisibleChange: (String, Boolean) -> Unit,
     onOpenReservations: (String) -> Unit,
     onPickup: () -> Unit,
+    onEditPackage: (String) -> Unit,
     onRetry: () -> Unit,
     onLogout: () -> Unit,
     modifier: Modifier = Modifier
@@ -188,6 +192,7 @@ private fun TodayContent(
                                 item = item,
                                 reserved = state.reservedCount(item.id),
                                 onOpenReservations = { onOpenReservations(item.id) },
+                                onEdit = { onEditPackage(item.id) },
                                 onVisibleChange = { onVisibleChange(item.id, it) }
                             )
                         }
@@ -210,6 +215,7 @@ private fun PackageCard(
     item: FoodPackage,
     reserved: Int,
     onOpenReservations: () -> Unit,
+    onEdit: () -> Unit,
     onVisibleChange: (Boolean) -> Unit
 ) {
     val shape = RoundedCornerShape(18.dp)
@@ -282,6 +288,14 @@ private fun PackageCard(
             // The row above handles the tap, so screen readers find one switch and not two.
             Switch(checked = item.visible, onCheckedChange = null)
         }
+
+        // H7: change the title, the price, the pick-up hours, the number or the photo.
+        TextButton(
+            onClick = onEdit,
+            modifier = Modifier.padding(start = 6.dp).heightIn(min = 48.dp)
+        ) {
+            Text(stringResource(R.string.package_edit_button), style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
@@ -297,7 +311,7 @@ private fun TodayContentPreview() {
         TodayContent(
             shopName = "Bakkerij Mertens",
             state = TodayUiState(isLoading = false, packages = previewPackages),
-            onNewPackage = {}, onVisibleChange = { _, _ -> }, onOpenReservations = {}, onPickup = {}, onRetry = {}, onLogout = {}
+            onNewPackage = {}, onVisibleChange = { _, _ -> }, onOpenReservations = {}, onPickup = {}, onEditPackage = {}, onRetry = {}, onLogout = {}
         )
     }
 }
