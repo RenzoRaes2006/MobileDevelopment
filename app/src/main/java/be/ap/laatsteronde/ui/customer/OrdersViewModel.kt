@@ -25,15 +25,28 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-/** "Bestellingen" (K10): the orders that still have to be picked up and the older ones. */
+/** How many older orders are shown at first, and how many more each tap on "Toon meer" adds. */
+const val PAST_PAGE_SIZE = 5
+
+/**
+ * "Bestellingen" (K10): the orders that still have to be picked up and the older ones. The older ones come in pages:
+ * [pastShown] of them are on the screen, so a long history is not one long list.
+ */
 data class OrdersUiState(
     val isLoading: Boolean = true,
     val active: List<CachedReservation> = emptyList(),
     val past: List<CachedReservation> = emptyList(),
+    val pastShown: Int = PAST_PAGE_SIZE,
     val isOffline: Boolean = false,
     @StringRes val errorMessage: Int? = null
 ) {
     fun orderWithId(id: String): CachedReservation? = (active + past).firstOrNull { it.id == id }
+
+    /** The older orders that are on the screen now, the newest first. */
+    val visiblePast: List<CachedReservation> get() = past.take(pastShown)
+
+    /** How many older orders are still hidden behind "Toon meer". */
+    val hiddenPastCount: Int get() = (past.size - pastShown).coerceAtLeast(0)
 }
 
 /** An order is active while it is still reserved and its pick-up window is not over. */
@@ -78,6 +91,9 @@ class OrdersViewModel(
         val (active, past) = orders.partition { isActive(it, today(), currentTime()) }
         _uiState.update { it.copy(isLoading = false, active = active, past = past) }
     }
+
+    /** "Toon meer": one more page of older orders. */
+    fun showMorePast() = _uiState.update { it.copy(pastShown = it.pastShown + PAST_PAGE_SIZE) }
 
     fun startSync() {
         // Time passed since the last look: a pick-up window can be over now.

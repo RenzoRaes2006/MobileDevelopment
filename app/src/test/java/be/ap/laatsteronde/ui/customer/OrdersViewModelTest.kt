@@ -35,6 +35,76 @@ class OrdersViewModelTest {
         assertEquals("geen datum", formatOrderDate("geen datum"))
     }
 
+    /** [count] finished orders, with ids "p01".."pNN": "p01" is the newest. */
+    private fun pastOrders(count: Int) = (1..count).map {
+        reservation("p%02d".format(it), date = "2026-11-%02d".format(25 - it), status = CachedReservation.COLLECTED)
+    }
+
+    @Test
+    fun aLongHistory_showsOnlyTheFirstPage() {
+        repository.orders.value = pastOrders(12)
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        val state = viewModel.uiState.value
+        assertEquals(12, state.past.size)
+        assertEquals(PAST_PAGE_SIZE, state.visiblePast.size)
+        assertEquals((1..PAST_PAGE_SIZE).map { "p%02d".format(it) }, state.visiblePast.map { it.id })
+        assertEquals(12 - PAST_PAGE_SIZE, state.hiddenPastCount)
+    }
+
+    @Test
+    fun showMore_addsOnePageEachTime_untilEverythingIsShown() {
+        repository.orders.value = pastOrders(12)
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        viewModel.showMorePast()
+        assertEquals(2 * PAST_PAGE_SIZE, viewModel.uiState.value.visiblePast.size)
+        assertEquals(2, viewModel.uiState.value.hiddenPastCount)
+
+        viewModel.showMorePast()
+        assertEquals(12, viewModel.uiState.value.visiblePast.size)
+        assertEquals(0, viewModel.uiState.value.hiddenPastCount)
+
+        viewModel.showMorePast()
+        assertEquals("nothing more to show", 12, viewModel.uiState.value.visiblePast.size)
+        assertEquals(0, viewModel.uiState.value.hiddenPastCount)
+    }
+
+    @Test
+    fun aShortHistory_hasNothingHidden() {
+        repository.orders.value = pastOrders(PAST_PAGE_SIZE)
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        assertEquals(PAST_PAGE_SIZE, viewModel.uiState.value.visiblePast.size)
+        assertEquals(0, viewModel.uiState.value.hiddenPastCount)
+    }
+
+    @Test
+    fun theShownPages_stayWhenTheOrdersAreSyncedAgain() {
+        repository.orders.value = pastOrders(12)
+        val viewModel = viewModel()
+        viewModel.startSync()
+        viewModel.showMorePast()
+
+        repository.orders.value = pastOrders(13)
+
+        assertEquals(2 * PAST_PAGE_SIZE, viewModel.uiState.value.visiblePast.size)
+        assertEquals(3, viewModel.uiState.value.hiddenPastCount)
+    }
+
+    @Test
+    fun activeOrders_areNeverHiddenByThePages() {
+        repository.orders.value = pastOrders(8) + reservation("open")
+        val viewModel = viewModel()
+        viewModel.startSync()
+
+        assertEquals(listOf("open"), viewModel.uiState.value.active.map { it.id })
+        assertEquals(PAST_PAGE_SIZE, viewModel.uiState.value.visiblePast.size)
+    }
+
     @Test
     fun orders_areSplitInActiveAndPast() {
         val open = reservation("open")
