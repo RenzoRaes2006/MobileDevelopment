@@ -129,7 +129,12 @@ private fun TicketCard(order: CachedReservation) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        PickupCodeText(order.pickupCode, color = TextDark, fontSize = 44, modifier = Modifier.fillMaxWidth())
+        PickupCodeOrQr(
+            code = order.pickupCode,
+            codeColor = TextDark,
+            choiceColors = ChoiceColors(selectedBackground = ForestGreen, selectedContent = Color.White, unselectedContent = ForestGreen),
+            codeFontSize = 44
+        )
         Text(
             text = pickupMomentText(order),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),

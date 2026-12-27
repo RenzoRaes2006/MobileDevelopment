@@ -121,7 +121,13 @@ private fun ActiveOrderCard(order: CachedReservation) {
         )
         DashedDivider(modifier = Modifier.padding(vertical = 6.dp))
         Text(stringResource(R.string.ticket_code), style = MaterialTheme.typography.labelMedium, color = Color.White)
-        PickupCodeText(order.pickupCode, color = Color.White, fontSize = 28)
+        PickupCodeOrQr(
+            code = order.pickupCode,
+            codeColor = Color.White,
+            choiceColors = ChoiceColors(selectedBackground = Color.White, selectedContent = ForestGreen, unselectedContent = Color.White),
+            codeFontSize = 28,
+            qrSize = 180.dp
+        )
     }
 }
 
