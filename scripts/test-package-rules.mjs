@@ -217,6 +217,47 @@ try {
   check('nobody can delete a reservation',
     await commit(customer.token, [{ delete: `${DOCS}/reservations/${firstId}` }]), false);
 
+  console.log('--- collected (H6)');
+  // The merchant of the shop marks a reservation as collected, together with its pick-up code ("ABC234" here).
+  const collectWrite = (id, { status = 'collected', code = 'ABC234', withCode = true, extra = {}, serverTime = true } = {}) => ({
+    update: {
+      name: `${DOCS}/reservations/${id}`,
+      fields: { status: str(status), ...(withCode ? { collectedWithCode: str(code) } : {}), ...extra }
+    },
+    updateMask: { fieldPaths: ['status', ...(withCode ? ['collectedWithCode'] : []), ...Object.keys(extra)] },
+    updateTransforms: serverTime ? [{ fieldPath: 'collectedAt', setToServerValue: 'REQUEST_TIME' }] : [],
+    currentDocument: { exists: true }
+  });
+  const listReservations = async (token, where) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const structuredQuery = { from: [{ collectionId: 'reservations' }], limit: 5 };
+    if (where) structuredQuery.where = where;
+    return (await fetch(`${FIRESTORE}:runQuery`, { method: 'POST', headers, body: JSON.stringify({ structuredQuery }) })).status;
+  };
+  // The lookup of the app: the reservations of the own shop with a code.
+  check('the shop can look up a code at its own shop',
+    await listReservations(merchant.token, bothTrue(equalTo('storeId', str(merchant.uid)), equalTo('pickupCode', str('ABC234')))), true);
+  check('a customer cannot look up the codes of a shop',
+    await listReservations(customer.token, bothTrue(equalTo('storeId', str(merchant.uid)), equalTo('pickupCode', str('ABC234')))), false);
+  check('a shop cannot list reservations without saying it is its own', await listReservations(merchant.token, equalTo('pickupCode', str('ABC234'))), false);
+  check('a shop cannot look up codes of another shop',
+    await listReservations(merchant.token, bothTrue(equalTo('storeId', str(STRANGER_UID)), equalTo('pickupCode', str('ABC234')))), false);
+
+  check('a customer cannot mark their own reservation as collected', await commit(customer.token, [collectWrite(firstId)]), false);
+  check('nobody signed in cannot mark a reservation as collected', await commit(null, [collectWrite(firstId)]), false);
+  if (other) check('another merchant cannot mark it as collected', await commit(other.token, [collectWrite(firstId)]), false);
+  check('a wrong code is refused', await commit(merchant.token, [collectWrite(firstId, { code: 'ZZZZZZ' })]), false);
+  check('without the code it is refused', await commit(merchant.token, [collectWrite(firstId, { withCode: false })]), false);
+  check('the shop cannot change the price at the same time', await commit(merchant.token, [collectWrite(firstId, { extra: { priceCents: int(1) } })]), false);
+  check('the shop cannot change the number at the same time', await commit(merchant.token, [collectWrite(firstId, { extra: { quantity: int(9) } })]), false);
+  check('the shop cannot cancel a reservation', await commit(merchant.token, [collectWrite(firstId, { status: 'cancelled' })]), false);
+  check('a time of the client is refused', await commit(merchant.token, [collectWrite(firstId, { serverTime: false, extra: { collectedAt: { timestampValue: '2020-01-01T00:00:00Z' } } })]), false);
+  check('the shop marks it as collected with the right code', await commit(merchant.token, [collectWrite(firstId)]), true);
+  check('the same reservation cannot be collected twice', await commit(merchant.token, [collectWrite(firstId)]), false);
+  check('a collected reservation cannot go back to reserved', await commit(merchant.token, [collectWrite(firstId, { status: 'reserved' })]), false);
+  check('the shop cannot delete a reservation', await commit(merchant.token, [{ delete: `${DOCS}/reservations/${firstId}` }]), false);
+
   console.log('--- delete');
   check('customer cannot delete a package', await commit(customer.token, [deleteWrite(mainId)]), false);
   if (other) check('other merchant cannot delete a package', await commit(other.token, [deleteWrite(mainId)]), false);
