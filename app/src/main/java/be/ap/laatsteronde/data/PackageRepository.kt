@@ -75,6 +75,18 @@ interface PackageRepository {
 
     /** Shows or hides one package of the signed-in merchant for customers. Throws the Firebase exception when it fails. */
     suspend fun setVisible(packageId: String, visible: Boolean)
+
+    /** One package of the signed-in merchant, or null when it does not exist (any more) or is not theirs (H7). */
+    suspend fun packageById(packageId: String): FoodPackage?
+
+    /**
+     * Changes a package of the signed-in merchant (H7): title, description, prices, pick-up window and photo. The day
+     * and who owns it stay. The number is only written when [changeQuantity] is true: then [PackageDetails.quantity] is
+     * what is left, and a customer who reserved in the meantime is not overwritten when the merchant changed something else.
+     * Reservations that were made already keep the price, title and window they were made with.
+     * Throws the Firebase exception when it fails, also without internet (a transaction needs the server).
+     */
+    suspend fun updatePackage(packageId: String, details: PackageDetails, changeQuantity: Boolean)
 }
 
 /** All Firebase code for packages lives here. */
@@ -143,6 +155,32 @@ class FirebasePackageRepository(
         val reference = firestore.collection(PACKAGES).document(packageId)
         firestore.runTransaction { transaction ->
             transaction.update(reference, "visible", visible)
+            null
+        }.await()
+    }
+
+    override suspend fun packageById(packageId: String): FoodPackage? {
+        val snapshot = firestore.collection(PACKAGES).document(packageId).get().await()
+        val found = if (snapshot.exists()) snapshot.toFoodPackage() else null
+        return found?.takeIf { it.ownerId == signedInUid() }
+    }
+
+    override suspend fun updatePackage(packageId: String, details: PackageDetails, changeQuantity: Boolean) {
+        val reference = firestore.collection(PACKAGES).document(packageId)
+        val changes = mutableMapOf<String, Any>(
+            "title" to details.title,
+            "description" to details.description,
+            "priceCents" to details.priceCents,
+            "originalPriceCents" to details.originalPriceCents,
+            "pickupFrom" to details.pickupFrom,
+            "pickupTo" to details.pickupTo,
+            // No photo: the field goes away, like on a package that never had one.
+            "photoBase64" to (details.photoBase64 ?: FieldValue.delete())
+        )
+        if (changeQuantity) changes["quantity"] = details.quantity
+        // A transaction needs the server: without internet it fails at once and does not wait in the queue.
+        firestore.runTransaction { transaction ->
+            transaction.update(reference, changes)
             null
         }.await()
     }

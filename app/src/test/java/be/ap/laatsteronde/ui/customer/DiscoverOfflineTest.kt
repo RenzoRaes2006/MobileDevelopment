@@ -38,6 +38,10 @@ class DiscoverOfflineTest {
         override fun visiblePackagesWithSource(date: String): Flow<PackageSnapshot> = stream
         override suspend fun createPackage(details: PackageDetails) = Unit
         override suspend fun setVisible(packageId: String, visible: Boolean) = Unit
+
+        override suspend fun packageById(packageId: String): FoodPackage? = null
+
+        override suspend fun updatePackage(packageId: String, details: PackageDetails, changeQuantity: Boolean) = Unit
     }
 
     private class FakeShops(private val shops: List<Shop>) : ShopRepository {
