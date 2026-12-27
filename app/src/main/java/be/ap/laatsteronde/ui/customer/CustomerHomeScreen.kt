@@ -66,12 +66,14 @@ fun CustomerHomeScreen(
     discoverViewModel: DiscoverViewModel = viewModel(
         factory = DiscoverViewModel.factory(LocalContext.current)
     ),
-    packagesViewModel: CustomerPackagesViewModel = viewModel(factory = CustomerPackagesViewModel.factory())
+    packagesViewModel: CustomerPackagesViewModel = viewModel(factory = CustomerPackagesViewModel.factory()),
+    favoritesViewModel: FavoritesViewModel = viewModel(factory = FavoritesViewModel.factory(LocalContext.current))
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(CustomerTab.DISCOVER) }
     val locationState by locationViewModel.uiState.collectAsStateWithLifecycle()
     val municipality by discoverViewModel.municipality.collectAsStateWithLifecycle()
     val packagesState by packagesViewModel.uiState.collectAsStateWithLifecycle()
+    val favoritesState by favoritesViewModel.uiState.collectAsStateWithLifecycle()
 
     // "Naar mijn bestellingen" on the ticket.
     LaunchedEffect(openOrders) {
@@ -130,7 +132,9 @@ fun CustomerHomeScreen(
                             locationViewModel.onChangeLocation()
                             selectedTab = CustomerTab.MAP
                         },
-                        onLogout = onLogout
+                        onLogout = onLogout,
+                        favoriteShopIds = favoritesState.shopIds,
+                        onToggleFavorite = favoritesViewModel::onToggle
                     )
                     CustomerTab.MAP -> CustomerMapScreen(
                         location = locationState,
@@ -149,9 +153,11 @@ fun CustomerHomeScreen(
                         }
                     )
                     CustomerTab.ORDERS -> OrdersScreen(viewModel = ordersViewModel, onLogout = onLogout)
-                    CustomerTab.FAVORITES -> PlaceholderScreen(
-                        title = R.string.customer_tab_favorites,
-                        text = R.string.customer_favorites_placeholder,
+                    CustomerTab.FAVORITES -> FavoritesScreen(
+                        state = favoritesState,
+                        liveShops = packagesState.shops,
+                        onOpenPackage = onOpenPackage,
+                        onRemove = favoritesViewModel::onRemove,
                         onLogout = onLogout
                     )
                 }
@@ -201,25 +207,6 @@ internal fun ProfileMenuButton(onLogout: () -> Unit, modifier: Modifier = Modifi
                 }
             )
         }
-    }
-}
-
-/** Empty screen with a title and a text, until the real screen is built. */
-@Composable
-private fun PlaceholderScreen(@StringRes title: Int, @StringRes text: Int, onLogout: () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        Text(
-            text = stringResource(title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 16.dp, top = 24.dp)
-        )
-        ProfileMenuButton(
-            onLogout = onLogout,
-            modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
-        )
-        Text(text = stringResource(text), modifier = Modifier.align(Alignment.Center))
     }
 }
 

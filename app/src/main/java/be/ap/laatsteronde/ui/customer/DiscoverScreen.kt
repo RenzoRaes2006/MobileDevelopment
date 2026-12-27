@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import be.ap.laatsteronde.R
+import be.ap.laatsteronde.data.Shop
 import be.ap.laatsteronde.data.ShopCategory
 import be.ap.laatsteronde.ui.auth.FieldError
 import be.ap.laatsteronde.ui.components.OfflineBanner
@@ -55,7 +56,9 @@ fun DiscoverScreen(
     onCategoryChange: (ShopCategory?) -> Unit,
     onClearFilters: () -> Unit,
     onLogout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    favoriteShopIds: Set<String> = emptySet(),
+    onToggleFavorite: (Shop) -> Unit = {}
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -153,7 +156,12 @@ fun DiscoverScreen(
                 else -> {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         packages.filteredOffers.forEach { offer ->
-                            PackageOfferCard(offer, onClick = { onOpenPackage(offer.pack.id) })
+                            PackageOfferCard(
+                                offer,
+                                onClick = { onOpenPackage(offer.pack.id) },
+                                isFavorite = offer.shop.ownerId in favoriteShopIds,
+                                onToggleFavorite = { onToggleFavorite(offer.shop) }
+                            )
                         }
                     }
                     // A message about a refresh that failed; the old list stays visible.

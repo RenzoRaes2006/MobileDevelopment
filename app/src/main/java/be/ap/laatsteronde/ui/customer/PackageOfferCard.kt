@@ -35,6 +35,7 @@ import be.ap.laatsteronde.data.Shop
 import be.ap.laatsteronde.data.ShopCategory
 import be.ap.laatsteronde.data.ShopDetails
 import be.ap.laatsteronde.ui.components.DashedDivider
+import be.ap.laatsteronde.ui.components.FavoriteHeart
 import be.ap.laatsteronde.ui.merchant.formatCents
 import be.ap.laatsteronde.ui.theme.CardBorder
 import be.ap.laatsteronde.ui.theme.OSMTheme
@@ -42,10 +43,17 @@ import be.ap.laatsteronde.ui.theme.OSMTheme
 /**
  * One package in the list "Dichtbij jou" (Figma "Pakketkaart"): the shop with the distance, the
  * title, the pick-up window, how many are left and the price with the discount. It is only to look
- * at: a tap opens the detail of the package (K7). The heart comes with the favorites (K12).
+ * at: a tap opens the detail of the package (K7). The heart (K12) marks the shop of the package as a favorite; it only
+ * shows when [onToggleFavorite] is given.
  */
 @Composable
-fun PackageOfferCard(offer: PackageOffer, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PackageOfferCard(
+    offer: PackageOffer,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (() -> Unit)? = null
+) {
     val shape = RoundedCornerShape(18.dp)
     val details = offer.pack.details
     Column(
@@ -57,7 +65,7 @@ fun PackageOfferCard(offer: PackageOffer, onClick: () -> Unit, modifier: Modifie
             // TalkBack reads the whole card and then "Bekijk" as the action.
             .clickable(role = Role.Button, onClickLabel = stringResource(R.string.package_detail_open), onClick = onClick)
     ) {
-        Row(modifier = Modifier.padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(modifier = Modifier.padding(start = 12.dp, end = if (onToggleFavorite != null) 2.dp else 14.dp, top = 12.dp, bottom = 12.dp)) {
             PackagePhoto(
                 photoBase64 = details.photoBase64,
                 contentDescription = stringResource(R.string.package_photo_of, details.title),
@@ -89,6 +97,13 @@ fun PackageOfferCard(offer: PackageOffer, onClick: () -> Unit, modifier: Modifie
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Normal),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+            if (onToggleFavorite != null) {
+                FavoriteHeart(
+                    isFavorite = isFavorite,
+                    shopName = offer.shop.details.name,
+                    onToggle = onToggleFavorite
                 )
             }
         }

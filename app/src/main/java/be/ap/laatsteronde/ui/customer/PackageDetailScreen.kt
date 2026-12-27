@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import be.ap.laatsteronde.R
+import be.ap.laatsteronde.data.Shop
+import be.ap.laatsteronde.ui.components.FavoriteHeart
 import be.ap.laatsteronde.ui.auth.FieldError
 import be.ap.laatsteronde.ui.components.DashedDivider
 import be.ap.laatsteronde.ui.components.PackagePhoto
@@ -55,7 +57,7 @@ import be.ap.laatsteronde.ui.theme.OSMTheme
  * The detail of one package (K7, Figma "6 - Pakketdetail"). It uses the same realtime list as Ontdekken
  * and the map ([CustomerPackagesViewModel]), so it needs no extra read: when the package is sold out, taken
  * offline or its pick-up window ends while the customer looks at it, the screen says it is no longer available.
- * At the bottom the customer chooses a number and reserves (K8). The heart comes later, with K12.
+ * At the bottom the customer chooses a number and reserves (K8). The heart of the shop (K12) is at the top right.
  */
 @Composable
 fun PackageDetailScreen(
@@ -63,7 +65,9 @@ fun PackageDetailScreen(
     viewModel: CustomerPackagesViewModel,
     reserveViewModel: ReserveViewModel,
     onReserved: (String) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (Shop) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reserveState by reserveViewModel.uiState.collectAsStateWithLifecycle()
@@ -90,7 +94,9 @@ fun PackageDetailScreen(
                 offer = offer,
                 isLoading = state.isLoading,
                 errorMessage = state.errorMessage,
-                onBack = onBack
+                onBack = onBack,
+                isFavorite = isFavorite,
+                onToggleFavorite = onToggleFavorite
             )
         }
         if (offer != null) {
@@ -110,13 +116,35 @@ private fun PackageDetailContent(
     offer: PackageOffer?,
     isLoading: Boolean,
     errorMessage: Int?,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: (Shop) -> Unit = {}
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
             offer != null -> PackageDetailBody(offer)
             isLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             else -> NotAvailable(errorMessage = errorMessage, onBack = onBack, modifier = Modifier.align(Alignment.Center))
+        }
+
+        // The heart of the shop stays at the top right, as round as the back button (K12).
+        if (offer != null) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .safeDrawingPadding()
+                    .padding(12.dp)
+                    .size(48.dp)
+            ) {
+                FavoriteHeart(
+                    isFavorite = isFavorite,
+                    shopName = offer.shop.details.name,
+                    onToggle = { onToggleFavorite(offer.shop) }
+                )
+            }
         }
 
         // The round back button stays at the top left, also on top of the photo.

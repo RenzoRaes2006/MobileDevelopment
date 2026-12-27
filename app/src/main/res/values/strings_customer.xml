@@ -65,7 +65,16 @@
     <string name="package_detail_back_to_list">Terug naar de pakketten</string>
     <string name="package_detail_open">Bekijk</string>
     <string name="package_detail_open_description">Bekijk %1$s</string>
-    <string name="customer_favorites_placeholder">Hier komen straks je favoriete winkels.</string>
+    <string name="customer_favorites_kicker">Winkels die je bewaard hebt</string>
+    <string name="customer_favorites_empty">Je hebt nog geen favorieten. Tik op het hartje bij een pakket om de winkel hier te bewaren.</string>
+    <string name="customer_favorites_none_today">Vandaag geen pakketten</string>
+    <plurals name="customer_favorites_available">
+        <item quantity="one">%1$d pakket nu beschikbaar</item>
+        <item quantity="other">%1$d pakketten nu beschikbaar</item>
+    </plurals>
+    <string name="favorite_add">Voeg %1$s toe aan je favorieten</string>
+    <string name="favorite_remove">Verwijder %1$s uit je favorieten</string>
+    <string name="error_favorites_failed">Je favorieten opslaan is mislukt. Probeer het opnieuw.</string>
 
     <!-- Reserving and orders (K8, K9, K10, H5) -->
     <string name="reserve_button">Reserveer</string>
