@@ -8,8 +8,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -19,6 +22,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import be.ap.laatsteronde.data.Coordinates
 import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
@@ -66,14 +72,33 @@ fun MarkerMap(
     val currentOnMapTap by rememberUpdatedState(onMapTap)
     val currentOnPinClick by rememberUpdatedState(onPinClick)
 
+    // Where the user looked and how far zoomed in: kept over a rotation, because the MapView is made again then.
+    var savedLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var savedLon by rememberSaveable { mutableStateOf<Double?>(null) }
+    var savedZoom by rememberSaveable { mutableStateOf<Double?>(null) }
+    val restored = remember { savedLat != null && savedLon != null }
+    var firstCentering by remember { mutableStateOf(true) }
+
     val mapView = remember {
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             // The designs have no zoom buttons; zooming works with two fingers.
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            controller.setZoom(DEFAULT_ZOOM)
-            controller.setCenter(GeoPoint(centerOn.latitude, centerOn.longitude))
+            controller.setZoom(savedZoom ?: DEFAULT_ZOOM)
+            controller.setCenter(GeoPoint(savedLat ?: centerOn.latitude, savedLon ?: centerOn.longitude))
+            addMapListener(object : MapListener {
+                override fun onScroll(event: ScrollEvent?): Boolean {
+                    savedLat = mapCenter.latitude
+                    savedLon = mapCenter.longitude
+                    return false
+                }
+
+                override fun onZoom(event: ZoomEvent?): Boolean {
+                    savedZoom = zoomLevelDouble
+                    return false
+                }
+            })
             // On a screen that scrolls, a drag on the map must move the map and not the page.
             setOnTouchListener { view, event ->
                 when (event.actionMasked) {
@@ -175,7 +200,10 @@ fun MarkerMap(
     }
 
     LaunchedEffect(mapView, centerOn, recenterKey) {
-        mapView.controller.animateTo(GeoPoint(centerOn.latitude, centerOn.longitude))
+        // After a rotation the map is made again where the user left it: do not jump back to the center.
+        val skip = firstCentering && restored
+        firstCentering = false
+        if (!skip) mapView.controller.animateTo(GeoPoint(centerOn.latitude, centerOn.longitude))
     }
 
     AndroidView(factory = { mapView }, modifier = modifier)
