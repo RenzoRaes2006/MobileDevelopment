@@ -22,6 +22,8 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 
 - H7 pakket aanpassen: knop "Aanpassen" op elke pakketkaart bij Vandaag opent hetzelfde formulier als "Nieuw pakket", ingevuld met het bestaande pakket (titel, beschrijving, prijzen, aantal, uur, foto). De dag en de eigenaar blijven. Het aantal wordt alleen geschreven als de handelaar het wijzigt, zodat een klant die ondertussen reserveerde niet overschreven wordt; een uitverkocht pakket (0) kan zonder aantal aangepast worden. Wie al reserveerde, houdt prijs, titel en ophaaluur van dat moment (er staat een melding bij het formulier). De bestaande rules volstaan; 7 nieuwe regeltestgevallen (80 van 80 slagen)
 
+- K11 reservatie annuleren: knop "Annuleren" per bestelling (met bevestiging) zolang het ophaalvenster nog niet begonnen is; daarna staat er een uitleg. Eén transactie per reservatie: status wordt `cancelled` en het pakket krijgt zijn aantal terug. De rules controleren dat server-side (eigen reservatie, enkel reserved naar cancelled, juiste aantal terug, tijd van de server, venster niet begonnen). 99 van 99 regeltestgevallen slagen. Bestellingen van een andere dag tonen nu de datum in plaats van "Vandaag"
+
 ## Problemen / niet gelukt
 - (nog in te vullen)
 
@@ -36,7 +38,7 @@ Doel: alle Must's af. Daarna alleen nog afwerken, Should's, een eigen feature en
 - [x] G3: laadindicator op de kaart van de klant en bij de reservaties van een pakket
 
 ### Should (daarna)
-- [ ] K11: reservatie annuleren zolang het ophaalvenster niet begonnen is; het pakket komt terug beschikbaar (transactie en security rules)
+- [x] K11: reservatie annuleren zolang het ophaalvenster niet begonnen is; het pakket komt terug beschikbaar (transactie en security rules)
 - [x] H6: reservatie als opgehaald markeren na controle van de ophaalcode (security rules)
 - [x] H7: een pakket aanpassen (offline halen werkt al)
 - [ ] G4: dark mode (kleurenschema en app-icoon zijn af). Eerst kiezen hoe: de app start nu altijd in light, dus bijvoorbeeld een schakelaar in het profielmenu
